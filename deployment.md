@@ -26,7 +26,7 @@ Browser
 | PR preview URL | `https://pr-<number>-stream-to-sonos-site.wudongliu.workers.dev` |
 | Custom domain | none yet (see [Custom domain](#custom-domain)) |
 | Workflow | [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) |
-| Runner | self-hosted, labels `[self-hosted, Linux, ARM64, everything-tt]` |
+| Runner | GitHub-hosted `ubuntu-latest` (public repo; no org self-hosted runner is accessible from the personal `wudong` namespace) |
 
 | File | Role |
 | --- | --- |
@@ -68,11 +68,10 @@ one deployed.
 
 These steps need the repository owner; nothing in this repository can do them.
 
-1. **Runner.** The workflow uses the self-hosted runner labelled
-   `everything-tt`. A runner registered to an organisation or to another
-   repository does not serve `wudong/stream-to-sonos`: register that runner
-   for this repository (or move the repository under the organisation that
-   owns the runner group and allow it there). Otherwise jobs stay queued.
+1. **Runner.** The workflow uses GitHub-hosted `ubuntu-latest` runners; no
+   self-hosted runner is needed for the personal `wudong/stream-to-sonos`
+   repository. (If the repository moves under an organisation with a
+   trusted runner, change the three `runs-on` lines to its labels.)
 2. **Secret.** Add the repository secret `CLOUDFLARE_API_TOKEN` (Settings >
    Secrets and variables > Actions). The token needs only **Account > Workers
    Scripts > Edit** on account `022851f48e93f1396ab4fc81a16fb68e`. No zone or

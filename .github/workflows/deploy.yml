@@ -40,19 +40,15 @@ jobs:
   # tests the site, and uploads the deployable artifact. Preview and
   # production jobs deploy only this validated artifact; they never rebuild.
   build:
-    runs-on: [self-hosted, Linux, ARM64, everything-tt]
+    runs-on: ubuntu-latest
     timeout-minutes: 15
 
     steps:
       - uses: actions/checkout@v4
 
-      - name: Materialize tracked files
-        # Self-hosted runner workspaces persist; a previous job's sparse
-        # checkout can leave skip-worktree bits. Restore the full tree.
+      - name: Validate checkout
         run: |
           set -euo pipefail
-          git ls-files -z | xargs -0 -r git update-index --no-skip-worktree
-          git checkout-index --all --force
           test -f site/package.json
           test -f extension/manifest.json
           test -f helper/host.py
@@ -107,7 +103,7 @@ jobs:
       github.event_name == 'pull_request' &&
       github.event.pull_request.head.repo.full_name == github.repository
     needs: [build]
-    runs-on: [self-hosted, Linux, ARM64, everything-tt]
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
       deploy_url: ${{ steps.cloudflare.outputs.deploy_url }}
@@ -206,7 +202,7 @@ jobs:
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
       github.ref == 'refs/heads/main'
     needs: [build]
-    runs-on: [self-hosted, Linux, ARM64, everything-tt]
+    runs-on: ubuntu-latest
     timeout-minutes: 10
 
     steps:
