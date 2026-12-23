@@ -1,7 +1,7 @@
 const $ = id => document.getElementById(id);
 let tabId, active = false;
 let language = "en", currentStatus = "ready", sourceTitle = "";
-let devices = [], groupWorking = false;
+let devices = [], groupWorking = false, savedDevice = null, volumes = {};
 const t = message => SonosI18n.translate(message, language);
 function showStatus(message) {
   currentStatus = message;
@@ -20,6 +20,50 @@ function applyLanguage(value) {
   showStatus(currentStatus);
   updateGroupControls();
 }
+function validDevice(value) {
+  const valid = value && typeof value.ip === "string" && typeof value.name === "string" && value.ip && value.ip.length <= 64 && value.name.length <= 256;
+  return valid ? {ip: value.ip, name: value.name} : null;
+}
+// Preferred volume per room or group: {address: {name, volume}}. An entry only
+// applies while the address still has the same name, so a room's volume is
+// never reused for a group that later forms around it.
+function validVolumes(value) {
+  const result = {};
+  if (!value || typeof value !== "object" || Array.isArray(value)) return result;
+  for (const [ip, entry] of Object.entries(value).slice(-32)) {
+    if (ip.length <= 64 && entry && typeof entry.name === "string" && entry.name.length <= 256 && Number.isInteger(entry.volume) && entry.volume >= 0 && entry.volume <= 100) result[ip] = {name: entry.name, volume: entry.volume};
+  }
+  return result;
+}
+function savedVolume(option) {
+  const entry = option && volumes[option.value];
+  return entry && entry.name === option.textContent ? entry.volume : undefined;
+}
+function storeVolumes() { chrome.storage.local.set({volumes}).catch(() => {}); }
+function rememberVolume(option, volume) {
+  delete volumes[option.value];  // Re-insert as newest; the oldest entries are dropped first.
+  volumes[option.value] = {name: option.textContent, volume};
+  volumes = validVolumes(volumes);
+  storeVolumes();
+}
+// Saved choice first: same address, then the group that now contains that room,
+// then a unique name (the address may have changed). Otherwise keep the current
+// selection or fall back to the first device.
+function pickDevice(list, saved, current) {
+  if (saved) {
+    const match = list.find(device => device.ip === saved.ip) || list.find(device => device.members?.some(room => room.ip === saved.ip));
+    if (match) return {ip: match.ip, matched: true};
+    const named = list.filter(device => device.name === saved.name);
+    if (named.length === 1) return {ip: named[0].ip, matched: true, moved: true};
+  }
+  return {ip: list.some(device => device.ip === current) ? current : list[0]?.ip || "", matched: false};
+}
+function rememberDevice() {
+  const option = $("devices").selectedOptions[0];
+  if (!option || (savedDevice?.ip === option.value && savedDevice.name === option.textContent)) return;
+  savedDevice = {ip: option.value, name: option.textContent};
+  chrome.storage.local.set({device: savedDevice}).catch(() => {});
+}
 async function send(type, data = {}) {
   const reply = await chrome.runtime.sendMessage({type, ...data});
   if (!reply?.ok) throw new Error(reply?.error || "noReply");
@@ -35,7 +79,16 @@ function render(state) {
     $("devices").replaceChildren(...state.devices.map(device => {
       const option = document.createElement("option"); option.value = device.ip; option.textContent = device.name; option.dataset.volume = device.volume; return option;
     }));
-    if ([...$("devices").options].some(option => option.value === selected)) $("devices").value = selected;
+    const choice = pickDevice(devices, savedDevice, selected);
+    if (choice.ip) $("devices").value = choice.ip;
+    // Refresh a saved address or name that changed. A saved device that is
+    // merely absent stays saved until the user picks or plays another one.
+    if (choice.moved && volumes[savedDevice.ip]?.name === savedDevice.name && !volumes[choice.ip]) {
+      volumes[choice.ip] = volumes[savedDevice.ip];  // Same device, new address.
+      delete volumes[savedDevice.ip];
+      storeVolumes();
+    }
+    if (choice.matched) rememberDevice();
     updateVolume();
     renderGroups();
   }
@@ -87,6 +140,7 @@ async function changeGroup(dissolve = false) {
   try {
     render(await send("set-group", {ip, members, dissolve}));
     $("devices").value = ip;
+    rememberDevice();
     updateVolume();
   } catch (error) {
     try { render(await send("state")); } catch { /* Keep the original error. */ }
@@ -99,7 +153,18 @@ async function changeGroup(dissolve = false) {
 function updateVolume() {
   const option = $("devices").selectedOptions[0];
   $("volume").disabled = !option;
-  if (option) { $("volume").value = option.dataset.volume; $("level").value = option.dataset.volume + " %"; }
+  if (!option) return;
+  // While streaming, show what Sonos reported. Otherwise show the saved
+  // preference, which is what the next stream will be set to.
+  const volume = active ? option.dataset.volume : savedVolume(option) ?? option.dataset.volume;
+  $("volume").value = volume; $("level").value = volume + " %";
+}
+async function applySavedVolume() {
+  const option = $("devices").selectedOptions[0], volume = savedVolume(option);
+  if (volume === undefined || String(volume) === String(option.dataset.volume)) return;
+  await send("volume", {ip: option.value, volume});
+  option.dataset.volume = volume;
+  updateVolume();
 }
 async function action(task) {
   try { await task(); } catch (error) { showStatus(error.message); }
@@ -110,20 +175,31 @@ $("language").onclick = () => action(async () => {
 });
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area === "local" && changes.language) applyLanguage(changes.language.newValue);
+  if (area === "local" && changes.volumes) volumes = validVolumes(changes.volumes.newValue);
+  if (area === "local" && changes.device) savedDevice = validDevice(changes.device.newValue);
 });
 $("refresh").onclick = () => action(async () => { showStatus("searching"); render(await send("devices")); });
 $("add").onclick = () => action(async () => render(await send("devices", {ip: $("ip").value.trim()})));
-$("devices").onchange = () => { updateVolume(); $("group-main").value = $("devices").value; renderGroupRooms(); };
+$("devices").onchange = () => { rememberDevice(); updateVolume(); $("group-main").value = $("devices").value; renderGroupRooms(); };
 $("group-main").onchange = renderGroupRooms;
 $("group-apply").onclick = () => changeGroup();
 $("group-dissolve").onclick = () => changeGroup(true);
-$("start").onclick = () => action(async () => { $("start").disabled = true; showStatus("starting"); try { render(await send("start", {tabId, ip: $("devices").value})); } finally { $("start").disabled = active || !$("devices").value; } });
+$("start").onclick = () => action(async () => { $("start").disabled = true; showStatus("starting"); rememberDevice(); try { render(await send("start", {tabId, ip: $("devices").value})); await applySavedVolume(); } finally { $("start").disabled = active || !$("devices").value; } });
 $("stop").onclick = () => action(async () => render(await send("stop")));
 $("volume").oninput = () => { $("level").value = $("volume").value + " %"; };
-$("volume").onchange = () => action(async () => { await send("volume", {ip: $("devices").value, volume: Number($("volume").value)}); $("devices").selectedOptions[0].dataset.volume = $("volume").value; });
+$("volume").onchange = () => action(async () => {
+  const option = $("devices").selectedOptions[0], volume = Number($("volume").value);
+  await send("volume", {ip: option.value, volume});
+  option.dataset.volume = volume;
+  rememberVolume(option, volume);
+});
 action(async () => {
-  const settings = await chrome.storage.local.get("language");
+  const settings = await chrome.storage.local.get(["language", "device", "volumes"]);
   applyLanguage(settings.language);
+  savedDevice = validDevice(settings.device);
+  volumes = validVolumes(settings.volumes);
+  if (settings.volumes !== undefined && JSON.stringify(volumes) !== JSON.stringify(settings.volumes)) Object.keys(volumes).length ? storeVolumes() : chrome.storage.local.remove("volumes").catch(() => {});
+  if (settings.device !== undefined && !savedDevice) chrome.storage.local.remove("device").catch(() => {});
   const [tab] = await chrome.tabs.query({active: true, currentWindow: true});
   tabId = tab?.id; sourceTitle = tab?.title || ""; $("source").textContent = sourceTitle || t("currentTab");
   const state = await send("state");

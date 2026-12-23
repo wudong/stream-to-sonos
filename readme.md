@@ -45,6 +45,8 @@ The script does not install or enable the extension in Chrome; step 3 is manual.
 3. Click **Play on Sonos**. You can then close the popup.
 4. Click **Stop streaming** to end streaming and restore local audio playback.
 
+The popup remembers your last selected room or group and reopens with it instead of the first device. It is found again by address, or by name if its address changed; if it is not on the network, the first device is selected and your saved choice is kept for later. A volume you set with the slider is remembered per room or group. That saved volume is shown while nothing is streaming and is set on Sonos when you click **Play on Sonos**; merely opening the popup or switching rooms never changes a speaker's volume. While streaming, the slider shows the volume Sonos reported. A room's saved volume is not reused for a group formed around it. These choices are stored only in Chrome's local extension storage.
+
 The flag icon in the top-right corner switches between English and Deutsch. If automatic discovery finds no devices, enter a Sonos device's IP address manually; verified devices are remembered locally.
 
 To manage groups, stop streaming, find devices, and open **Manage groups**: choose a main room, check the rooms that should play together, and click **Apply group**, or use **Dissolve group**. Stereo pairs and surround systems are treated as single rooms. Group changes can interrupt music already playing on Sonos.

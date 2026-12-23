@@ -86,7 +86,13 @@ async function handle(message) {
     return state;
   }
   if (message.type === "volume") {
-    try { return await native("volume", {ip: message.ip, volume: message.volume}); }
+    try {
+      const volume = await native("volume", {ip: message.ip, volume: message.volume});
+      // Keep the cached device list current, so a reopened popup shows the new volume.
+      const device = state.devices.find(item => item.ip === message.ip);
+      if (device && Number.isInteger(volume)) device.volume = volume;
+      return volume;
+    }
     finally { if (!state.active) { const old = port; port = undefined; old?.disconnect(); } }
   }
   if (message.type === "stop") { await stop(); return state; }
