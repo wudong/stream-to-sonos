@@ -28,13 +28,101 @@ test('worklet batches stereo PCM, clips, duplicates mono and sends silence', () 
   };
   vm.runInNewContext(fs.readFileSync('extension/pcm-worklet.js', 'utf8'), sandbox);
   const processor = new Processor();
+  // 75 render quanta = 9,600 frames = four 50 ms messages.
   for (let i = 0; i < 75; i++) processor.process([[new Float32Array(128).fill(2)]]);
-  assert.equal(chunks.length, 1);
-  assert.equal(chunks[0].length, 19200);
-  assert.ok(chunks[0].every(value => value === 32767));
+  assert.equal(chunks.length, 4);
+  assert.ok(chunks.every(chunk => chunk.length === 4800));  // 2,400 stereo frames
+  assert.ok(chunks.every(chunk => chunk.every(value => value === 32767)));
   for (let i = 0; i < 75; i++) processor.process([[]]);
-  assert.equal(chunks.length, 2);
-  assert.ok(chunks[1].every(value => value === 0));
+  assert.equal(chunks.length, 8);
+  assert.ok(chunks.slice(4).every(chunk => chunk.every(value => value === 0)));
+});
+
+// Runs offscreen.js with a fake capture graph; uploads resolve only when the test says so.
+async function offscreen() {
+  let listener, clock = 0;
+  const uploads = [], errors = [], nodes = [];
+  const sandbox = {
+    Uint8Array, Error,
+    performance: {now: () => clock},
+    chrome: {runtime: {
+      onMessage: {addListener: callback => listener = callback},
+      sendMessage: async message => { errors.push(message); }
+    }},
+    navigator: {mediaDevices: {getUserMedia: async () => ({
+      getTracks: () => [{stop() {}}], getAudioTracks: () => [{addEventListener() {}}]
+    })}},
+    AudioContext: class {
+      constructor() { this.state = 'running'; this.audioWorklet = {addModule: async () => {}}; this.destination = {}; }
+      createMediaStreamSource() { return {connect() {}}; }
+      async resume() {}
+      async close() { this.state = 'closed'; }
+    },
+    AudioWorkletNode: class { constructor() { this.port = {}; nodes.push(this); } connect() {} disconnect() {} },
+    AbortController,
+    fetch: (url, options) => new Promise((resolve, reject) => {
+      uploads.push({url, options, bytes: [...new Uint8Array(options.body)], resolve: (status = 204) => resolve({ok: status < 300, status})});
+      options.signal.addEventListener('abort', () => reject(new Error('aborted')));
+    })
+  };
+  vm.runInNewContext(fs.readFileSync('extension/offscreen.js', 'utf8'), sandbox);
+  const started = await new Promise(resolve => listener(
+    {target: 'offscreen', type: 'start', streamId: 'id', session: {upload: 'http://127.0.0.1:1234/pcm', token: 'secret'}}, {}, resolve));
+  assert.equal(started.ok, true);
+  const settle = async () => { for (let i = 0; i < 5; i++) await new Promise(setImmediate); };
+  return {
+    uploads, errors, settle,
+    chunk: value => nodes[0].port.onmessage({data: new Uint8Array([value, value]).buffer}),
+    advance: ms => clock += ms
+  };
+}
+
+test('offscreen uploads at once, sends a backlog as one request and keeps the token in the header', async () => {
+  const page = await offscreen();
+  page.chunk(1);
+  assert.equal(page.uploads.length, 1);  // nothing is held back to form a bigger batch
+  assert.equal(page.uploads[0].url, 'http://127.0.0.1:1234/pcm');
+  assert.equal(page.uploads[0].options.headers['X-Session-Token'], 'secret');
+  assert.deepEqual(page.uploads[0].bytes, [1, 1]);
+  for (const value of [2, 3, 4]) page.chunk(value);  // arrive while the first upload is in flight
+  assert.equal(page.uploads.length, 1);
+  page.uploads[0].resolve();
+  await page.settle();
+  assert.equal(page.uploads.length, 2);
+  assert.deepEqual(page.uploads[1].bytes, [2, 2, 3, 3, 4, 4]);  // in order, one request
+  page.uploads[1].resolve();
+  await page.settle();
+  assert.equal(page.uploads.length, 2);
+  assert.deepEqual(page.errors, []);
+});
+
+test('offscreen drops the oldest audio when uploads fall behind instead of adding delay', async () => {
+  const page = await offscreen();
+  page.chunk(0);
+  for (let value = 1; value <= 12; value++) page.chunk(value);  // 600 ms piles up behind one slow upload
+  page.advance(1000);
+  page.uploads[0].resolve();
+  await page.settle();
+  assert.deepEqual(page.errors, []);  // a slow moment does not end the stream
+  // Only the newest 8 chunks (400 ms) survive.
+  assert.deepEqual(page.uploads[1].bytes, [5, 6, 7, 8, 9, 10, 11, 12].flatMap(value => [value, value]));
+});
+
+test('offscreen reports a stalled or rejected upload', async () => {
+  let page = await offscreen();
+  for (let value = 0; value <= 8; value++) page.chunk(value);
+  page.advance(5001);  // the helper has not answered for five seconds
+  page.chunk(9);
+  await page.settle();
+  assert.deepEqual(page.errors.map(message => ({...message})), [{type: 'capture-error', error: 'Audioübertragung zu langsam'}]);
+  page.chunk(10);  // ignored after the stop
+  assert.equal(page.uploads.length, 1);
+
+  page = await offscreen();
+  page.chunk(1);
+  page.uploads[0].resolve(403);
+  await page.settle();
+  assert.deepEqual(page.errors.map(message => ({...message})), [{type: 'capture-error', error: 'Audioverbindung unterbrochen (403)'}]);
 });
 
 test('worker starts helper after capture consent, stops and releases native port', async () => {

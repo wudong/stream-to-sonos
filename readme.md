@@ -74,7 +74,7 @@ To manage groups, stop streaming, find devices, and open **Manage groups**: choo
 
 ## Limitations
 
-- Sonos buffers audio, so there is a delay; lip-synced video is not guaranteed.
+- Sonos buffers audio, so there is a delay of a few seconds; lip-synced video is not guaranteed. The extension and helper themselves add about 0.1–0.2 s (`python3 scripts/bench-latency.py` measures it without a speaker).
 - Chrome, the source tab, and the Mac must keep running. All audio of the tab is streamed, including advertisements.
 - One source and one room or existing group at a time. DRM-protected content is not guaranteed to work.
 - Guest Wi-Fi, client isolation, VPNs, or firewall rules can block discovery or playback. Sonos UPnP is not an officially supported interface; firmware updates may break it.

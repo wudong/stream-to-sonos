@@ -3,7 +3,6 @@ import collections
 import ipaddress
 import json
 import os
-import queue
 import re
 import secrets
 import select
@@ -335,6 +334,92 @@ class Server(ThreadingHTTPServer):
     allow_reuse_address = True
 
 
+# Latency budget of the helper. Sonos adds its own radio buffer (seconds) on top;
+# everything here only bounds how stale the audio is when it leaves this machine.
+MP3_BYTES_PER_SECOND = 192000 // 8
+PREROLL_BYTES = MP3_BYTES_PER_SECOND // 10   # newest ~100 ms handed to a connecting speaker
+BACKLOG_BYTES = MP3_BYTES_PER_SECOND         # at most ~1 s queued for a speaker that reads slowly
+SEND_BUFFER = 16384                          # kernel socket buffer for the stream, ~0.7 s
+STALL_TIMEOUT = 10                           # seconds without progress before a speaker is dropped
+UPLOAD_LIMIT = 192000                        # 1 s of 48 kHz stereo PCM per upload
+
+_MP3_BITRATES = {  # kbit/s by header index, Layer III only
+    3: (0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320),
+    2: (0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160),
+    0: (0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160),
+}
+_MP3_RATES = {3: (44100, 48000, 32000), 2: (22050, 24000, 16000), 0: (11025, 12000, 8000)}
+
+
+def mp3_frame_size(header):
+    """Byte length of the MPEG Layer III frame starting with this header, or 0 if it is not one."""
+    if len(header) < 4 or header[0] != 0xFF or header[1] & 0xE6 != 0xE2:
+        return 0
+    version, bitrate, rate = (header[1] >> 3) & 3, header[2] >> 4, (header[2] >> 2) & 3
+    if version == 1 or not 0 < bitrate < 15 or rate == 3:
+        return 0
+    return (144 if version == 3 else 72) * _MP3_BITRATES[version][bitrate] * 1000 // _MP3_RATES[version][rate] + ((header[2] >> 1) & 1)
+
+
+class Mp3Frames:
+    """Cuts FFmpeg's byte stream into whole MP3 frames.
+
+    A speaker can then join, and stale audio can be dropped, on frame
+    boundaries only: the decoder never sees half a frame. No byte is ever
+    removed or reordered here; unrecognised data is passed through unchanged.
+    """
+
+    def __init__(self):
+        self.pending = b""
+
+    def feed(self, data):
+        self.pending += data
+        frames = []
+        while len(self.pending) >= 4:
+            size = mp3_frame_size(self.pending)
+            if not size:
+                cut = self.pending.find(b"\xff", 1)
+                size = cut if cut > 0 else len(self.pending)
+            elif len(self.pending) < size:
+                break
+            frames.append(self.pending[:size])
+            self.pending = self.pending[size:]
+        return frames
+
+
+class Listener:
+    """Audio waiting for one speaker connection, bounded so it stays close to live.
+
+    A speaker that reads too slowly loses the oldest whole frames instead of
+    receiving audio that is seconds old; it is never disconnected from here.
+    """
+
+    def __init__(self, frames=(), limit=BACKLOG_BYTES):
+        self.frames = collections.deque(frames)
+        self.size = sum(len(frame) for frame in self.frames)
+        self.limit, self.dropped = limit, 0
+        self.changed = threading.Condition()
+
+    def put(self, frame):
+        with self.changed:
+            self.frames.append(frame)
+            self.size += len(frame)
+            while self.size > self.limit and len(self.frames) > 1:
+                self.size -= len(self.frames.popleft())
+                self.dropped += 1
+            self.changed.notify()
+
+    def take(self, timeout):
+        """Everything queued, as one block; b"" after the timeout."""
+        with self.changed:
+            if not self.frames:
+                self.changed.wait(timeout)
+            data = b"".join(self.frames)
+            self.frames.clear()
+            self.size = 0
+            return data
+
+
 class Session:
     def __init__(self, ip, ffmpeg, origin, notify):
         self.ip = group_target(local_ip(ip))
@@ -345,7 +430,7 @@ class Session:
         self.ready = threading.Event()
         self.lock, self.control_lock, self.write_lock = threading.Lock(), threading.Lock(), threading.Lock()
         self.clients = set()
-        self.recent = collections.deque(maxlen=8)
+        self.recent = collections.deque()  # newest whole frames, at most PREROLL_BYTES
         self.last_audio = time.monotonic()
         self.error_tail = collections.deque(maxlen=10)
         self.process = subprocess.Popen([
@@ -362,28 +447,36 @@ class Session:
             def log_message(self, *args):
                 pass
 
-            def reply(self, status):
+            timeout = STALL_TIMEOUT  # also ends idle keep-alive connections
+            disable_nagle_algorithm = True
+
+            def reply(self, status, keep=False):
+                # Only successful uploads keep their connection: the browser then reuses
+                # one socket and one cached preflight instead of new ones per chunk.
+                keep = keep and self.headers.get("Connection", "").lower() != "close"
                 self.send_response(status)
                 self.send_header("Content-Length", "0")
-                self.send_header("Connection", "close")
+                self.send_header("Connection", "keep-alive" if keep else "close")
                 if self.headers.get("Origin") == session.origin:
                     self.send_header("Access-Control-Allow-Origin", session.origin)
                     self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Session-Token")
                     self.send_header("Access-Control-Allow-Methods", "POST, OPTIONS")
+                    self.send_header("Access-Control-Max-Age", "7200")
                 self.end_headers()
-                self.close_connection = True
+                self.close_connection = not keep
 
             def upload_allowed(self):
                 return self.client_address[0] == "127.0.0.1" and self.headers.get("Origin") == session.origin and self.path == "/pcm"
 
             def do_OPTIONS(self):
-                self.reply(204 if self.upload_allowed() else 403)
+                allowed = self.upload_allowed()
+                self.reply(204 if allowed else 403, keep=allowed)
 
             def do_POST(self):
                 self.connection.settimeout(5)
                 try:
                     length = int(self.headers.get("Content-Length", "0"))
-                    if not 0 < length <= 192000:
+                    if not 0 < length <= UPLOAD_LIMIT:
                         self.reply(400)
                         return
                     # Drain bounded request bodies before rejecting them. Closing with unread
@@ -402,7 +495,7 @@ class Session:
                         session.process.stdin.write(data)
                         session.process.stdin.flush()
                     session.last_audio = time.monotonic()
-                    self.reply(204)
+                    self.reply(204, keep=True)
                 except (OSError, ValueError):
                     self.reply(503)
 
@@ -410,11 +503,16 @@ class Session:
                 if self.path != session.path or self.client_address[0] != session.ip or not session.running:
                     self.reply(404)
                     return
-                self.connection.settimeout(5)
-                client = queue.Queue(maxsize=64)
+                self.connection.settimeout(STALL_TIMEOUT)
+                try:
+                    # Keep the kernel from hoarding seconds of audio for a slow speaker;
+                    # the bounded Listener then decides what is still worth sending.
+                    self.connection.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, SEND_BUFFER)
+                except OSError:
+                    pass
                 with session.lock:
-                    for chunk in session.recent:
-                        client.put_nowait(chunk)
+                    # A short live tail gives the speaker bytes immediately, starting on a frame.
+                    client = Listener(session.recent)
                     session.clients.add(client)
                 try:
                     self.send_response(200)
@@ -422,15 +520,12 @@ class Session:
                     self.send_header("Cache-Control", "no-store")
                     self.send_header("Connection", "close")
                     self.end_headers()
+                    self.wfile.flush()
                     while session.running:
-                        try:
-                            chunk = client.get(timeout=1)
-                        except queue.Empty:
-                            continue
-                        if chunk is None:
-                            break
-                        self.wfile.write(chunk)
-                        self.wfile.flush()
+                        chunk = client.take(1)
+                        if chunk:
+                            self.wfile.write(chunk)
+                            self.wfile.flush()
                 except OSError:
                     pass
                 finally:
@@ -471,26 +566,27 @@ class Session:
             self.error_tail.append(line.decode("utf-8", "replace").strip())
 
     def read_mp3(self):
+        frames = Mp3Frames()
         while self.running:
+            # read1 returns as soon as FFmpeg has flushed anything (one frame, ~24 ms);
+            # it does not wait for the full size.
             chunk = self.process.stdout.read1(4096)
             if not chunk:
                 if self.running:
                     self.notify(error="FFmpeg beendet: " + " ".join(self.error_tail))
                 break
-            with self.lock:
-                self.recent.append(chunk)
-                for client in list(self.clients):
-                    try:
-                        client.put_nowait(chunk)
-                    except queue.Full:
-                        self.clients.discard(client)
-                        while not client.empty():
-                            try:
-                                client.get_nowait()
-                            except queue.Empty:
-                                break
-                        client.put_nowait(None)
-            self.ready.set()
+            for frame in frames.feed(chunk):
+                self.forward(frame)
+
+    def forward(self, frame):
+        with self.lock:
+            self.recent.append(frame)
+            size = sum(len(item) for item in self.recent)
+            while size > PREROLL_BYTES and len(self.recent) > 1:
+                size -= len(self.recent.popleft())
+            for client in self.clients:
+                client.put(frame)
+        self.ready.set()
 
     def play(self):
         if not self.ready.wait(12):
