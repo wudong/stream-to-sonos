@@ -118,6 +118,7 @@ button:enabled:active { transform: translateY(1px) }
 .transport { width: 100%; min-height: 48px; font-size: 16px; border-radius: 13px }
 .transport svg { fill: currentColor }
 #stop { background: var(--signal); color: #192e29 }
+#media-hint { margin: 8px 2px 0; font-size: 12px; color: var(--soft); overflow-wrap: anywhere }
 .sound { min-height: 68px; font-weight: 500; gap: 7px; font-size: 13px }
 #mute { margin-left: -6px; color: var(--ink); opacity: 1 }
 #mute svg { width: 22px; height: 22px }

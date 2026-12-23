@@ -23,7 +23,7 @@ description: Stream to Sonos collects no data. The software works only on your l
 
     <h2>What is stored on your computer</h2>
     <ul>
-      <li>Your last selected room or group, its saved volume and your language choice, in Chrome's local extension storage.</li>
+      <li>Your last selected room or group, its saved volume, your language choice and the list of rooms found (names, local addresses, volumes), in Chrome's local extension storage.</li>
       <li>The addresses of Sonos devices the helper has found or you have entered, in the helper's folder.</li>
       <li>The title of the tab being streamed, in extension memory only, until playback ends.</li>
     </ul>
@@ -34,10 +34,11 @@ description: Stream to Sonos collects no data. The software works only on your l
       <li><code>activeTab</code> and <code>tabCapture</code>: capture the audio of the tab you start streaming from, after you click.</li>
       <li><code>offscreen</code>: process that audio in an invisible page.</li>
       <li><code>nativeMessaging</code>: talk to the local helper.</li>
-      <li><code>storage</code>: remember your room, volume and language.</li>
+      <li><code>scripting</code>: check whether the tab you opened the popup on contains a video or audio player, so the play button is only offered where it can work.</li>
+      <li><code>storage</code>: remember your room, volume, language and the list of rooms found.</li>
       <li>Host access to <code>http://127.0.0.1/*</code>: hand the audio to the helper on your own machine.</li>
     </ul>
-    <p>The extension has no access to the content of the pages you visit.</p>
+    <p>The extension cannot look at pages on its own. When you open its popup, it checks that one tab for a video or audio player and learns only a yes or no; no page content is read, stored or sent anywhere.</p>
 
     <h2>This website</h2>
     <ul>

@@ -4,6 +4,26 @@ let language = "en", currentStatus = "ready", sourceTitle = "";
 let devices = [], groupWorking = false, savedDevice = null, volumes = {};
 const t = message => SonosI18n.translate(message, language);
 let stream, pending = true, revision = 0, lastState;
+// Media in the source tab. found: true, false, or null while unknown or when
+// the page cannot be inspected; audible is the fallback for those pages.
+let media = {found: null, audible: false}, mediaKnown = false, mediaChecking = false;
+const mediaReady = () => media.found === true || media.audible;
+async function checkMedia() {
+  if (mediaChecking || active) return;
+  mediaChecking = true;
+  try {
+    media = await SonosMedia.inspect(tabId);
+    mediaKnown = true;
+  } finally { mediaChecking = false; }
+  updateControls();
+}
+function updateMediaHint() {
+  const key = active || !mediaKnown || mediaReady() ? "" : media.found === false ? "noMedia" : "mediaBlocked";
+  const text = key ? t(key) : "";
+  $("media-hint").hidden = !key;
+  if ($("media-hint").textContent !== text) $("media-hint").textContent = text;
+  $("start").title = text;
+}
 function showStatus(message) {
   currentStatus = message;
   const key = SonosI18n.key(message);
@@ -40,6 +60,7 @@ function applyLanguage(value) {
   updateMute();
   showStatus(currentStatus);
   updateGroupControls();
+  updateMediaHint();
 }
 function validDevice(value) {
   const valid = value && typeof value.ip === "string" && typeof value.name === "string" && value.ip && value.ip.length <= 64 && value.name.length <= 256;
@@ -129,7 +150,8 @@ function updateControls() {
   const missing = !$("devices").value;
   $("start").hidden = active;
   $("stop").hidden = !active;
-  $("start").disabled = active || locked || missing;
+  $("start").disabled = active || locked || missing || !mediaReady();
+  updateMediaHint();
   $("stop").disabled = !active || locked;
   $("refresh").disabled = $("add").disabled = $("ip").disabled = active || locked;
   $("devices").disabled = active || locked || missing;
@@ -316,23 +338,31 @@ action(async () => {
   tabId = tab?.id;
   sourceTitle = tab?.title || "";
   showSource();
-  const state = await send("state");
+  checkMedia();  // Not awaited: never delays the room list.
+  // The worker answers at once with the rooms it remembers (shared by all tabs,
+  // kept across restarts) and brings them up to date behind the scenes; the
+  // poll below shows any change. Only an empty list is searched for here.
+  const state = await send("state", {refresh: true});
   render(state);
   if (!state.devices.length && !active && !groupWorking) await discover();
 });
 let pollFailed = false;
 setInterval(async () => {
+  checkMedia();
   if (pending) return;
   const before = revision;
   try {
     const state = await send("state");
     if (pending || before !== revision) return;
-    if (!lastState || active !== state.active || groupWorking !== Boolean(state.groupBusy) || stream?.ip !== state.stream?.ip) {
+    // A background search only redraws the rooms when they really changed, so
+    // it never disturbs a selection, a slider or group boxes being edited.
+    const listChanged = lastState && state.devicesAt !== lastState.devicesAt && JSON.stringify(state.devices) !== JSON.stringify(devices);
+    if (!lastState || active !== state.active || groupWorking !== Boolean(state.groupBusy) || stream?.ip !== state.stream?.ip || listChanged) {
       render(state);
     } else if (pollFailed || state.status !== lastState.status) {
       lastState = state;
       showStatus(state.status);
-    }
+    } else lastState = state;
     pollFailed = false;
   } catch (error) {
     if (before === revision) {

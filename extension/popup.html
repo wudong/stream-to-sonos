@@ -43,7 +43,7 @@
         <span data-i18n="refresh">Find devices</span>
       </button>
     </div>
-    <button id="start" class="transport" disabled>
+    <button id="start" class="transport" aria-describedby="media-hint" disabled>
       <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 4v16l14-8z"/></svg>
       <span id="play-label" data-i18n="start">Play on Sonos</span>
     </button>
@@ -51,6 +51,7 @@
       <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>
       <span data-i18n="stop">Stop streaming</span>
     </button>
+    <p id="media-hint" role="status" hidden></p>
     <div class="sound">
       <button id="mute" disabled aria-label="Mute">
         <svg aria-hidden="true" viewBox="0 0 24 24">
@@ -96,6 +97,7 @@
     <span data-i18n="footer">Local · no account · audio delay applies</span>
   </footer>
   <script src="i18n.js"></script>
+  <script src="media.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

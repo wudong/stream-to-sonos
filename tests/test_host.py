@@ -108,6 +108,175 @@ class DiscoveryTests(unittest.TestCase):
             self.assertEqual(host.discover(), manual)
 
 
+class FastDiscoveryTests(unittest.TestCase):
+    """Two households: A (192.168.0.43, .44 grouped) and B (192.168.0.60)."""
+    HOME = ('<ZoneGroups><ZoneGroup Coordinator="A">'
+            '<ZoneGroupMember UUID="A" ZoneName="Den" Location="http://192.168.0.43:1400/x"/>'
+            '<ZoneGroupMember UUID="B" ZoneName="Office" Location="http://192.168.0.44:1400/x"/></ZoneGroup>'
+            '<ZoneGroup Coordinator="C"><ZoneGroupMember UUID="C" ZoneName="Attic" Location="http://192.168.0.45:1400/x"/></ZoneGroup></ZoneGroups>')
+    OTHER = '<ZoneGroups><ZoneGroup Coordinator="Z"><ZoneGroupMember UUID="Z" ZoneName="Shed" Location="http://192.168.0.60:1400/x"/></ZoneGroup></ZoneGroups>'
+
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+        self.dead, self.hang, self.probed, self.searches = set(), threading.Event(), [], []
+        self.addCleanup(self.hang.set)
+        self.ssdp = set()
+        for name, value in [("CACHE", Path(self.folder.name) / "known-devices.json"), ("device", self.device),
+                            ("topology", self.topology), ("volume", self.volume), ("ssdp_discover", self.search)]:
+            patcher = patch.object(host, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def device(self, ip):
+        self.probed.append(ip)
+        if ip in self.dead:
+            self.hang.wait(5)  # like a powered-off speaker: no answer until the timeout
+            raise OSError("timed out")
+        return {"ip": ip, "name": "Sonos"}
+
+    def topology(self, ip):
+        return ET.fromstring(self.OTHER if ip == "192.168.0.60" else self.HOME)
+
+    def volume(self, ip):
+        if ip in self.dead:
+            raise OSError("timed out")
+        return int(ip.rsplit(".", 1)[1])
+
+    def search(self):
+        self.searches.append(time.monotonic())
+        return set(self.ssdp)
+
+    def names(self, result):
+        return [(item["name"], item["ip"], item["volume"]) for item in result]
+
+    def test_ssdp_returns_shortly_after_the_first_sonos_answer_and_keeps_the_timeout_without_one(self):
+        self.addCleanup(patch.stopall)
+        patch.stopall()  # the real ssdp_discover, with a scripted clock and network
+
+        def run(answers):
+            clock, sock = [100.0], MagicMock()
+
+            def select(sockets, _, __, timeout):
+                clock[0] += timeout
+                due = [item for item in answers if item[0] <= clock[0] - 100]
+                if due:
+                    answers.remove(due[0])
+                    sock.recvfrom.return_value = due[0][1:]
+                    return sockets, [], []
+                return [], [], []
+
+            with patch.object(host, "interface_addresses", return_value=["192.168.0.186"]), \
+                    patch.object(host.socket, "socket", return_value=sock), \
+                    patch.object(host.select, "select", side_effect=select), \
+                    patch.object(host.time, "monotonic", side_effect=lambda: clock[0]):
+                found = host.ssdp_discover()
+            sock.close.assert_called_once()
+            return found, round(clock[0] - 100, 2)
+
+        sonos = lambda ip: (b"HTTP/1.1 200 OK\r\nSERVER: Linux UPnP/1.0 Sonos/70.3\r\n", (ip, 1900))
+        tv = (b"HTTP/1.1 200 OK\r\nSERVER: Television\r\n", ("192.168.0.9", 1900))
+        self.assertEqual(run([]), (set(), 3.0))                                 # nothing answers: full timeout
+        self.assertEqual(run([(0.4, *tv)]), (set(), 3.0))                       # other devices do not end the search
+        found, seconds = run([(0.2, *sonos("192.168.0.43")), (0.35, *sonos("192.168.0.60")), (2.0, *sonos("192.168.0.99"))])
+        self.assertEqual(found, {"192.168.0.43", "192.168.0.60"})               # answers inside the grace period count
+        self.assertLessEqual(seconds, 0.6)
+        found, seconds = run([(2.9, *sonos("192.168.0.43"))])
+        self.assertEqual((found, seconds), ({"192.168.0.43"}, 3.0))             # the grace never extends the timeout
+
+    def test_quick_search_asks_remembered_speakers_only_and_one_answer_reveals_every_room(self):
+        host.remember_devices({"192.168.0.44"})
+        started = time.monotonic()
+        result = host.discover(quick=True)
+        self.assertLess(time.monotonic() - started, 0.5)
+        self.assertEqual(self.names(result), [("Attic", "192.168.0.45", 45), ("Den + Office", "192.168.0.43", 43)])
+        self.assertEqual([room["name"] for room in result[1]["members"]], ["Den", "Office"])
+        self.assertEqual(self.searches, [])                                     # no SSDP wait at all
+        self.assertEqual(self.probed, ["192.168.0.44"])                         # not one request per room
+        self.assertEqual(host.known_devices(), {"192.168.0.43", "192.168.0.44", "192.168.0.45"})
+
+    def test_stale_remembered_address_neither_blocks_the_search_nor_stays_remembered(self):
+        host.remember_devices({"192.168.0.44", "192.168.0.200", "192.168.0.201"})
+        self.dead = {"192.168.0.200", "192.168.0.201"}
+        for quick in (True, False):
+            self.ssdp = set() if quick else {"192.168.0.43"}
+            started = time.monotonic()
+            with patch.object(host, "KNOWN_WAIT", 0.2):
+                result = host.discover(quick=quick)
+            self.assertLess(time.monotonic() - started, 1.0)                    # far below the 3 s connect timeout
+            self.assertEqual(len(result), 2)
+            self.assertEqual(host.known_devices(), {"192.168.0.43", "192.168.0.44", "192.168.0.45"})
+            host.remember_devices({"192.168.0.44", "192.168.0.200"})
+
+    def test_quick_search_falls_back_to_ssdp_when_no_remembered_speaker_answers(self):
+        host.remember_devices({"192.168.0.200"})                                # the only speaker got a new address
+        self.dead, self.ssdp = {"192.168.0.200"}, {"192.168.0.43"}
+        started = time.monotonic()
+        with patch.object(host, "QUICK_FALLBACK", 0.1), patch.object(host, "KNOWN_WAIT", 0.2):
+            result = host.discover(quick=True)
+        self.assertLess(time.monotonic() - started, 1.0)
+        self.assertEqual(len(self.searches), 1)
+        self.assertEqual(len(result), 2)
+        self.assertEqual(host.known_devices(), {"192.168.0.43", "192.168.0.44", "192.168.0.45"})
+        # Nothing remembered and nothing found: an empty list, and the cache is left alone.
+        host.CACHE.unlink()
+        self.ssdp = set()
+        self.assertEqual(host.discover(quick=True), [])
+        self.assertEqual(host.discover(), [])
+        self.assertFalse(host.CACHE.exists())
+
+    def test_full_search_merges_ssdp_with_remembered_speakers_and_finds_other_households(self):
+        host.remember_devices({"192.168.0.43"})
+        self.ssdp = {"192.168.0.44", "192.168.0.60"}                            # .44 is already covered by .43's topology
+        result = host.discover()
+        self.assertEqual(self.names(result), [("Attic", "192.168.0.45", 45), ("Den + Office", "192.168.0.43", 43), ("Shed", "192.168.0.60", 60)])
+        self.assertEqual(len(self.searches), 1)
+        self.assertEqual(host.known_devices(), {"192.168.0.43", "192.168.0.44", "192.168.0.45", "192.168.0.60"})
+        # Both households are remembered, so the quick search keeps finding both.
+        self.searches.clear()
+        self.assertEqual(len(host.discover(quick=True)), 3)
+        self.assertEqual(self.searches, [])
+
+    def test_group_with_silent_coordinator_is_left_out_without_losing_the_others(self):
+        host.remember_devices({"192.168.0.44"})
+        self.dead = {"192.168.0.45"}
+        self.assertEqual(self.names(host.discover(quick=True)), [("Den + Office", "192.168.0.43", 43)])
+
+    def test_manual_address_is_checked_alone_and_strictly(self):
+        host.remember_devices({"192.168.0.44"})
+        self.ssdp = {"192.168.0.43"}
+        self.probed.clear()
+        self.assertEqual(self.names(host.discover("192.168.0.60")), [("Shed", "192.168.0.60", 60)])
+        self.assertEqual((self.probed, self.searches), (["192.168.0.60"], []))  # no SSDP, no remembered address
+        with patch.object(host, "device", side_effect=ValueError("Unter dieser Adresse wurde kein Sonos gefunden")):
+            with self.assertRaises(ValueError):
+                host.discover("192.168.0.61")
+        for value in ["8.8.8.8", "example.org", "127.0.0.1"]:
+            with self.assertRaises(ValueError):
+                host.discover(value)
+        with patch.object(host, "volume", side_effect=RuntimeError("Sonos lehnt GetGroupVolume ab")):
+            with self.assertRaises(RuntimeError):
+                host.discover("192.168.0.60")                                   # never a silently partial answer
+        self.assertEqual(host.known_devices(), {"192.168.0.60"})
+
+    def test_native_request_passes_the_quick_flag_only_when_true(self):
+        def message(value):
+            data = json.dumps(value).encode()
+            return struct.pack("<I", len(data)) + data
+        requests = message({"id": 1, "type": "discover", "ip": "", "quick": True}) + message({"id": 2, "type": "discover"}) \
+            + message({"id": 3, "type": "discover", "ip": "192.168.0.60", "quick": "yes"})
+        stdin, stdout = MagicMock(), MagicMock()
+        stdin.buffer, stdout.buffer = io.BytesIO(requests), io.BytesIO()
+        stdin.fileno.return_value = stdout.fileno.return_value = 0
+        (Path(self.folder.name) / "config.json").write_text(json.dumps({"origin": "chrome-extension://abc"}))
+        with patch.object(host, "ROOT", Path(self.folder.name)), patch.object(host.sys, "argv", ["host.py", "chrome-extension://abc/"]), \
+                patch.object(host.sys, "stdin", stdin), patch.object(host.sys, "stdout", stdout), \
+                patch.object(host, "discover", return_value=[]) as discover:
+            host.main()
+        self.assertEqual(discover.call_args_list, [unittest.mock.call("", quick=True), unittest.mock.call("", quick=False),
+                                                   unittest.mock.call("192.168.0.60", quick=False)])
+
+
 class LatencyTests(unittest.TestCase):
     FRAME = bytes([0xFF, 0xFB, 0xB4, 0x00])  # MPEG-1 Layer III, 192 kbit/s, 48 kHz: 576 bytes
 

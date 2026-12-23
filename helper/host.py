@@ -3,6 +3,7 @@ import collections
 import ipaddress
 import json
 import os
+import queue
 import re
 import secrets
 import select
@@ -85,8 +86,14 @@ def ffmpeg_path(config=None):
     raise RuntimeError("FFmpeg not found. Install it (brew install ffmpeg) and run scripts/install-mac.sh again.")
 
 
-def ssdp_discover(timeout=3.0):
-    """Probe every adapter concurrently instead of relying on the multicast route."""
+def ssdp_discover(timeout=3.0, grace=0.3):
+    """Probe every adapter concurrently instead of relying on the multicast route.
+
+    One Sonos answer is enough, because its topology lists every room. So the
+    search ends a short grace period after the first Sonos answer (other
+    adapters and households may still reply in it) instead of always using the
+    whole timeout, which remains the limit when nothing answers.
+    """
     sockets, found = [], set()
     targets = ("urn:schemas-upnp-org:device:ZonePlayer:1", "urn:schemas-upnp-org:device:MediaRenderer:1")
     try:
@@ -107,13 +114,18 @@ def ssdp_discover(timeout=3.0):
             except OSError:
                 sock.close()  # An adapter may disappear during enumeration.
         deadline = time.monotonic() + timeout
-        while sockets and time.monotonic() < deadline:
-            readable, _, _ = select.select(sockets, [], [], min(0.3, max(0, deadline - time.monotonic())))
+        while sockets:
+            now = time.monotonic()
+            if now >= deadline:
+                break
+            readable, _, _ = select.select(sockets, [], [], min(0.05, deadline - now))
             for sock in readable:
                 try:
                     payload, address = sock.recvfrom(65536)
                     # MediaRenderer also returns TVs etc.; only probe Sonos responses.
                     if b"sonos" in payload.lower() or b"zoneplayer" in payload.lower():
+                        if not found:
+                            deadline = min(deadline, now + grace)
                         found.add(local_ip(address[0]))
                 except (OSError, ValueError):
                     continue
@@ -293,40 +305,135 @@ def set_group(ip, members, dissolve=False):
     return discover(ip)
 
 
-def discover(manual=""):
+KNOWN_WAIT = 1.0      # seconds a remembered address may stay silent once another speaker has answered
+QUICK_FALLBACK = 0.6  # seconds before a quick search stops relying on remembered addresses alone
+
+
+def group_entries(data, groups):
+    """Rooms and groups of one topology answer, plus every member address it names."""
+    visible = {item["ip"]: item["members"] for item in room_groups(groups)}
+    entries, addresses = [], set()
+    for group in groups.iter("ZoneGroup"):
+        members = group.findall("ZoneGroupMember")
+        coordinator = next((member for member in members if member.get("UUID") == group.get("Coordinator")), None)
+        if coordinator is None:
+            continue
+        target = local_ip(urllib.parse.urlparse(coordinator.get("Location", "")).hostname)
+        names = [member.get("ZoneName", "Sonos") for member in members if member.get("Invisible") != "1"]
+        entries.append({"ip": target, "name": " + ".join(names) or data["name"], "members": visible.get(target, [])})
+        for member in group.iter("ZoneGroupMember"):
+            try:
+                addresses.add(local_ip(urllib.parse.urlparse(member.get("Location", "")).hostname))
+            except (ValueError, TypeError):
+                pass
+    return entries, addresses
+
+
+def discover(manual="", quick=False):
+    """Rooms and groups, each with its coordinator address and volume.
+
+    A manual address is checked strictly and alone. Otherwise the remembered
+    addresses are asked concurrently, alongside SSDP: one answer reveals the
+    whole household, so a remembered address that no longer answers costs at
+    most KNOWN_WAIT. quick=True (background refresh) skips SSDP as long as a
+    remembered speaker answers.
+    """
     if manual:
-        ips = {local_ip(manual)}
-    else:
-        ips = ssdp_discover() | known_devices()
-    result = {}
-    verified = set()
-    for ip in sorted(ips):
-        if ip in verified:
+        ip = local_ip(manual)
+        entries, addresses = group_entries(device(ip), topology(ip))
+        for entry in entries:
+            entry["volume"] = volume(entry["ip"])
+        if entries:
+            remember_devices(addresses | {ip})
+        return sorted(entries, key=lambda item: item["name"].lower())
+
+    answers = queue.Queue()
+
+    def probe(ip):
+        try:
+            answers.put((ip, device(ip), topology(ip)))
+        except Exception:
+            answers.put((ip, None, None))
+
+    def search():
+        try:
+            answers.put((None, ssdp_discover(), None))
+        except Exception:
+            answers.put((None, set(), None))
+
+    def run(target, *args):
+        threading.Thread(target=target, args=args, daemon=True).start()
+
+    known = known_devices()
+    started = time.monotonic()
+    waiting = set(known)  # probes without an answer yet
+    alive = set()         # addresses that answered SSDP: worth the full timeout
+    for ip in sorted(known):
+        run(probe, ip)
+    searching = searched = not quick or not known
+    if searching:
+        run(search)
+    found, covered, verified = [], set(), set()
+    while True:
+        unanswered = waiting - covered
+        elapsed = time.monotonic() - started
+        wait = 15
+        if not searching:
+            if not unanswered:
+                if found or searched:
+                    break
+                searching = searched = True  # no remembered speaker answered
+                run(search)
+            elif found and not unanswered & alive:
+                if elapsed >= KNOWN_WAIT:
+                    break
+                wait = KNOWN_WAIT - elapsed
+        if not searched and not found:
+            if elapsed >= QUICK_FALLBACK:
+                searching = searched = True
+                run(search)
+            else:
+                wait = QUICK_FALLBACK - elapsed
+        try:
+            ip, data, groups = answers.get(timeout=max(0.01, wait))
+        except queue.Empty:
+            continue
+        if ip is None:
+            searching = False
+            for address in sorted(data - covered):
+                alive.add(address)
+                if address not in waiting:  # new, or a remembered address that failed before
+                    waiting.add(address)
+                    run(probe, address)
+            continue
+        waiting.discard(ip)
+        if groups is None or ip in covered:
             continue
         try:
-            data = device(ip)
-            groups = topology(ip)
-            verified.add(ip)
-            for group in groups.iter("ZoneGroup"):
-                members = [member for member in group.findall("ZoneGroupMember") if member.get("Invisible") != "1"]
-                coordinator = next((member for member in group.findall("ZoneGroupMember") if member.get("UUID") == group.get("Coordinator")), None)
-                if coordinator is None:
-                    continue
-                target = local_ip(urllib.parse.urlparse(coordinator.get("Location", "")).hostname)
-                names = [member.get("ZoneName", "Sonos") for member in members]
-                visible = next((item["members"] for item in room_groups(groups) if item["ip"] == target), [])
-                result[target] = {"ip": target, "name": " + ".join(names) or data["name"], "volume": volume(target), "members": visible}
-                for member in group.iter("ZoneGroupMember"):
-                    try:
-                        verified.add(local_ip(urllib.parse.urlparse(member.get("Location", "")).hostname))
-                    except (ValueError, TypeError):
-                        pass
+            entries, addresses = group_entries(data, groups)
         except Exception:
-            if manual:
-                raise
+            continue
+        found.append(entries)
+        verified |= addresses | {ip}
+        covered |= addresses | {ip}
+
+    result = {entry["ip"]: entry for entries in found for entry in entries}
+
+    def level(entry):
+        try:
+            entry["volume"] = volume(entry["ip"])
+        except Exception:
+            pass  # A group whose coordinator does not answer is left out.
+
+    threads = [threading.Thread(target=level, args=(entry,), daemon=True) for entry in result.values()]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    result = [entry for entry in result.values() if "volume" in entry]
     if result:
         remember_devices(verified)
-    return sorted(result.values(), key=lambda item: item["name"].lower())
+    return sorted(result, key=lambda item: item["name"].lower())
 
 
 class Server(ThreadingHTTPServer):
@@ -679,7 +786,7 @@ def main():
             try:
                 kind = request["type"]
                 if kind == "discover":
-                    result = discover(request.get("ip", ""))
+                    result = discover(request.get("ip", ""), quick=request.get("quick") is True)
                 elif kind == "set-group":
                     if session:
                         raise ValueError("groupWhileStreaming")
