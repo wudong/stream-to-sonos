@@ -53,8 +53,33 @@ class DiscoveryTests(unittest.TestCase):
     def test_interface_addresses_exclude_loopback_and_link_local(self):
         addresses = ["192.168.0.186", "192.168.1.112", "172.27.0.1", "169.254.1.1", "127.0.0.1", "192.168.0.186"]
         entries = [(host.socket.AF_INET, host.socket.SOCK_DGRAM, 0, "", (address, 0)) for address in addresses]
-        with patch.object(host.socket, "getaddrinfo", return_value=entries):
+        with patch.object(host.socket, "getaddrinfo", return_value=entries), patch.object(host, "posix_addresses", return_value=[]):
             self.assertEqual(host.interface_addresses(), ["172.27.0.1", "192.168.0.186", "192.168.1.112"])
+
+    def test_posix_interfaces_supplement_unresolvable_host_name(self):
+        listing = b"lo0: flags=8049\n\tinet 127.0.0.1 netmask 0xff000000\nen1: flags=8863\n\tinet 192.168.0.11 netmask 0xffffff00\n\tinet6 fe80::1%en1\nen5:\n\tinet 169.254.9.9 netmask 0xffff0000\n"
+        sock = MagicMock()
+        sock.__enter__.return_value.getsockname.return_value = ("10.0.0.5", 50000)
+        with patch.object(host.os, "name", "posix"), patch.object(host.socket, "getaddrinfo", side_effect=host.socket.gaierror), \
+                patch.object(host.socket, "socket", return_value=sock), \
+                patch.object(host.subprocess, "run", return_value=MagicMock(stdout=listing)):
+            self.assertEqual(host.interface_addresses(), ["10.0.0.5", "192.168.0.11"])
+        sock.__enter__.return_value.sendto.assert_not_called()
+        with patch.object(host.os, "name", "nt"):
+            self.assertEqual(host.posix_addresses(), [])
+
+    def test_ffmpeg_path_is_portable_and_keeps_windows_bundle(self):
+        with patch.object(host.os, "name", "nt"):
+            self.assertEqual(host.ffmpeg_path({}), host.ROOT / "ffmpeg.exe")
+        with tempfile.TemporaryDirectory() as folder, patch.object(host.os, "name", "posix"), patch.object(host, "ROOT", Path(folder)):
+            self.assertEqual(host.ffmpeg_path({"ffmpeg": "/custom/ffmpeg"}), Path("/custom/ffmpeg"))
+            with patch.object(host.shutil, "which", return_value=None), patch.object(host.os, "access", return_value=False):
+                with self.assertRaises(RuntimeError):
+                    host.ffmpeg_path({})
+            local = Path(folder) / "ffmpeg"
+            local.write_text("#!/bin/sh\n")
+            local.chmod(0o700)
+            self.assertEqual(host.ffmpeg_path({}), local)
 
     def test_ssdp_binds_each_adapter_and_filters_non_sonos_replies(self):
         sockets = [MagicMock(), MagicMock()]

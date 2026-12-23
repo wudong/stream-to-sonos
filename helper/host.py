@@ -4,8 +4,10 @@ import ipaddress
 import json
 import os
 import queue
+import re
 import secrets
 import select
+import shutil
 import socket
 import struct
 import subprocess
@@ -30,15 +32,58 @@ HTTP = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 CACHE = ROOT / "known-devices.json"
 
 
+def posix_addresses():
+    """macOS/Linux: the machine name often resolves to one address or none.
+
+    Adds the default-route address (a connected UDP socket sends nothing) and,
+    where available, every IPv4 address listed by ifconfig. Unused on Windows.
+    """
+    if os.name == "nt":
+        return []
+    values = []
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            sock.connect(("239.255.255.250", 1900))
+            values.append(sock.getsockname()[0])
+    except OSError:
+        pass
+    try:
+        listing = subprocess.run(["/sbin/ifconfig"], capture_output=True, timeout=3).stdout.decode("ascii", "replace")
+        values += re.findall(r"^\s+inet (\d+\.\d+\.\d+\.\d+)", listing, re.MULTILINE)
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return values
+
+
 def interface_addresses():
     """Windows resolves the machine name to addresses on all active adapters."""
+    values = []
+    try:
+        values += [item[4][0] for item in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET, socket.SOCK_DGRAM)]
+    except OSError:
+        if os.name == "nt":
+            raise
     addresses = set()
-    for item in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET, socket.SOCK_DGRAM):
+    for value in values + posix_addresses():
         try:
-            addresses.add(local_ip(item[4][0]))
+            addresses.add(local_ip(value))
         except ValueError:
             pass
     return sorted(addresses)
+
+
+def ffmpeg_path(config=None):
+    """Windows keeps the bundled ffmpeg.exe; elsewhere use config, install folder, PATH or Homebrew."""
+    configured = (config or {}).get("ffmpeg")
+    if configured:
+        return Path(configured)
+    if os.name == "nt":
+        return ROOT / "ffmpeg.exe"
+    candidates = [ROOT / "ffmpeg", shutil.which("ffmpeg"), "/opt/homebrew/bin/ffmpeg", "/usr/local/bin/ffmpeg"]
+    for candidate in candidates:
+        if candidate and os.access(str(candidate), os.X_OK):
+            return Path(candidate)
+    raise RuntimeError("FFmpeg not found. Install it (brew install ffmpeg) and run scripts/install-mac.sh again.")
 
 
 def ssdp_discover(timeout=3.0):
@@ -548,7 +593,7 @@ def main():
                 elif kind == "start":
                     if session:
                         raise ValueError("Übertragung läuft bereits")
-                    session = Session(request["ip"], ROOT / "ffmpeg.exe", origin, notify)
+                    session = Session(request["ip"], ffmpeg_path(config), origin, notify)
                     result = session.connection()
                 elif kind == "stop":
                     if session:

@@ -1,0 +1,85 @@
+# Stream to Sonos — macOS
+
+Streams the audio of a Chrome tab to Sonos speakers on your local network: YouTube, podcasts, live streams. No Sonos login, cloud server, or telemetry. Supports rooms and groups, volume control, and group management.
+
+This is an unofficial, community-style macOS port of [M-Tjalf-K/stream-free-to-sonos](https://github.com/M-Tjalf-K/stream-free-to-sonos) (MIT). Upstream officially supports Windows only and ships a Windows installer, which is not included or changed here — use the upstream repository on Windows. See [UPSTREAM.md](UPSTREAM.md) for what was imported. The Chrome extension is unchanged; the port adds a macOS installer and small portability fixes in the helper.
+
+![Stream to Sonos extension with a selected Sonos group, playback controls, and volume adjustment](docs/images/stream-to-sonos.png)
+
+## Requirements
+
+- macOS (developed on Apple Silicon) with Google Chrome 116 or later
+- Python 3.8 or later and FFmpeg with the LAME MP3 encoder: `brew install python ffmpeg`
+- The Mac and the Sonos devices on the same local network, with UPnP enabled in Sonos
+
+Unlike the Windows setup, nothing is bundled: the helper runs with your installed Python (standard library only) and FFmpeg.
+
+## Installation
+
+1. In Terminal, from this folder:
+
+   ```sh
+   ./scripts/install-mac.sh
+   ```
+
+   No `sudo` is needed. The script checks Python and FFmpeg, copies the helper and the extension to `~/Library/Application Support/SonosTabAudio/`, and registers the Native Messaging host for Google Chrome at `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/de.local.sonos.json`. To pick specific binaries: `PYTHON=/path/python3 FFMPEG=/path/ffmpeg ./scripts/install-mac.sh`.
+2. Open `chrome://extensions` in Chrome and enable **Developer mode**.
+3. Click **Load unpacked** and select the installed extension folder. In the file dialog, press Cmd+Shift+G and paste:
+
+   ```text
+   ~/Library/Application Support/SonosTabAudio/extension
+   ```
+
+4. Optionally pin the extension in Chrome's extensions menu.
+
+The script does not install or enable the extension in Chrome; step 3 is manual. Keep the installed folder in place: Chrome reads the extension from it.
+
+**Network prompts.** Chrome starts the helper, so macOS may ask whether *Google Chrome* may find devices on your local network; allow it (System Settings > Privacy & Security > Local Network). If the macOS firewall is on, allow incoming connections for Python when asked — the Sonos speaker fetches the audio stream from your Mac.
+
+**Updating.** Stop streaming, pull the new version, run `./scripts/install-mac.sh` again, then click **Reload** for the extension at `chrome://extensions`. Rerunning is safe and keeps previously discovered device addresses. Run it again as well if Homebrew moves Python or FFmpeg.
+
+## Usage
+
+1. Open a tab with audio and start playback.
+2. Open **Stream to Sonos**, click **Find devices**, and select a room or an existing group.
+3. Click **Play on Sonos**. You can then close the popup.
+4. Click **Stop streaming** to end streaming and restore local audio playback.
+
+The flag icon in the top-right corner switches between English and Deutsch. If automatic discovery finds no devices, enter a Sonos device's IP address manually; verified devices are remembered locally.
+
+To manage groups, stop streaming, find devices, and open **Manage groups**: choose a main room, check the rooms that should play together, and click **Apply group**, or use **Dissolve group**. Stereo pairs and surround systems are treated as single rooms. Group changes can interrupt music already playing on Sonos.
+
+## Limitations
+
+- Sonos buffers audio, so there is a delay; lip-synced video is not guaranteed.
+- Chrome, the source tab, and the Mac must keep running. All audio of the tab is streamed, including advertisements.
+- One source and one room or existing group at a time. DRM-protected content is not guaranteed to work.
+- Guest Wi-Fi, client isolation, VPNs, or firewall rules can block discovery or playback. Sonos UPnP is not an officially supported interface; firmware updates may break it.
+- Only Google Chrome is registered (not Chromium, Brave, or Edge).
+
+## Privacy
+
+The helper talks only to private IPv4 addresses on your network (SSDP discovery and Sonos UPnP on port 1400) and to the extension over Native Messaging and `127.0.0.1`. It serves the MP3 stream only to the selected Sonos coordinator. There is no account, cloud service, or telemetry, and no third-party Python package.
+
+## Uninstallation
+
+Stop streaming, remove the extension at `chrome://extensions`, then run:
+
+```sh
+./scripts/uninstall-mac.sh
+```
+
+It removes only `~/Library/Application Support/SonosTabAudio` and the `de.local.sonos.json` registration created by the installer.
+
+## Development
+
+```sh
+python3 -m unittest discover -s tests -v
+node --test tests/test_extension.cjs
+```
+
+Changes relative to upstream are limited to `helper/host.py` (cross-platform FFmpeg lookup and network-interface enumeration; Windows behavior is kept), its tests, and the macOS scripts.
+
+## License
+
+[MIT](LICENSE), copyright M-Tjalf-K (upstream). FFmpeg and LAME are not distributed with this port; your installed copies keep their own licenses.
