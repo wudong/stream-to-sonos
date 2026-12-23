@@ -108,6 +108,134 @@ class DiscoveryTests(unittest.TestCase):
             self.assertEqual(host.discover(), manual)
 
 
+class LatencyTests(unittest.TestCase):
+    FRAME = bytes([0xFF, 0xFB, 0xB4, 0x00])  # MPEG-1 Layer III, 192 kbit/s, 48 kHz: 576 bytes
+
+    def frame(self, fill):
+        return self.FRAME + bytes([fill]) * 572
+
+    def test_mp3_frame_sizes(self):
+        self.assertEqual(host.mp3_frame_size(self.FRAME), 576)
+        self.assertEqual(host.mp3_frame_size(bytes([0xFF, 0xFB, 0x92, 0x00])), 418)   # 128 kbit/s, 44.1 kHz, padded
+        self.assertEqual(host.mp3_frame_size(bytes([0xFF, 0xF3, 0x84, 0x00])), 192)   # MPEG-2, 64 kbit/s, 24 kHz
+        for header in [b"", b"\xff\xfb", b"ID3\x04", bytes([0xFF, 0xFB, 0xF4, 0]), bytes([0xFF, 0xFB, 0x04, 0]),
+                       bytes([0xFF, 0xFB, 0xBC, 0]), bytes([0xFF, 0xFD, 0xB4, 0]), bytes([0xFF, 0xEB, 0xB4, 0])]:
+            self.assertEqual(host.mp3_frame_size(header), 0)
+
+    def test_stream_is_cut_into_whole_frames_without_losing_bytes(self):
+        stream = b"".join(self.frame(index) for index in range(1, 9))
+        for step in (1, 7, 575, 576, 577, 4096):
+            frames, out = host.Mp3Frames(), []
+            for start in range(0, len(stream), step):
+                out += frames.feed(stream[start:start + step])
+            self.assertEqual(out, [self.frame(index) for index in range(1, 9)], step)
+        # Unknown data is forwarded unchanged and the next frame is found again.
+        frames = host.Mp3Frames()
+        out = frames.feed(b"junk-bytes" + stream[:576 * 2])
+        self.assertEqual(b"".join(out), b"junk-bytes" + stream[:576 * 2])
+        self.assertEqual(out[-2:], [self.frame(1), self.frame(2)])
+        # A frame is forwarded the moment its last byte arrives, not later.
+        frames = host.Mp3Frames()
+        self.assertEqual(frames.feed(stream[:575]), [])
+        self.assertEqual(frames.feed(stream[575:576]), [self.frame(1)])
+
+    def test_slow_speaker_loses_oldest_frames_and_stays_connected(self):
+        listener = host.Listener([self.frame(1)], limit=576 * 3)
+        for index in range(2, 8):
+            listener.put(self.frame(index))
+        self.assertEqual(listener.dropped, 4)
+        self.assertEqual(listener.take(0), b"".join(self.frame(index) for index in (5, 6, 7)))  # live tail, whole frames
+        self.assertEqual(listener.take(0.01), b"")
+        self.assertEqual(listener.size, 0)
+        waiting = threading.Timer(0.05, listener.put, [self.frame(9)])
+        waiting.start()
+        started = time.monotonic()
+        self.assertEqual(listener.take(5), self.frame(9))  # woken at once, not polled
+        self.assertLess(time.monotonic() - started, 2)
+        waiting.join()
+        self.assertLessEqual(host.BACKLOG_BYTES, host.MP3_BYTES_PER_SECOND)
+        self.assertLessEqual(host.PREROLL_BYTES, host.MP3_BYTES_PER_SECOND // 5)
+
+    def test_uploads_reuse_one_connection_and_speaker_joins_near_live(self):
+        import http.client
+        import shutil
+        import socket
+        ffmpeg = os.environ.get("SONOS_TEST_FFMPEG", shutil.which("ffmpeg"))
+        if not ffmpeg:
+            self.skipTest("FFmpeg nicht installiert")
+        origin = "chrome-extension://test"
+        with patch.object(host, "group_target", return_value="127.0.0.1"), patch.object(host, "soap", return_value=ET.fromstring("<r/>")):
+            session = host.Session("192.168.1.2", ffmpeg, origin, lambda **event: None)
+        try:
+            port = session.server.server_port
+            headers = {"Origin": origin, "X-Session-Token": session.token, "Content-Type": "application/octet-stream"}
+            connection = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+            connection.request("OPTIONS", "/pcm", headers={"Origin": origin, "Access-Control-Request-Method": "POST"})
+            response = connection.getresponse()
+            response.read()
+            self.assertEqual(response.status, 204)
+            self.assertEqual(response.getheader("Access-Control-Allow-Origin"), origin)
+            self.assertGreaterEqual(int(response.getheader("Access-Control-Max-Age")), 600)  # preflight is cached
+            local = connection.sock.getsockname()
+            pcm = os.urandom(2400 * 4)  # one 50 ms worklet chunk
+            started = time.monotonic()
+            for index in range(30):
+                time.sleep(max(0, started + (index + 1) * 0.05 - time.monotonic()))
+                connection.request("POST", "/pcm", body=pcm, headers=headers)
+                response = connection.getresponse()
+                response.read()
+                self.assertEqual(response.status, 204)
+                self.assertEqual(response.getheader("Connection"), "keep-alive")
+                if index == 5:
+                    # Audio is forwarded frame by frame: the first MP3 exists long before 4096 bytes pile up.
+                    self.assertTrue(session.ready.wait(0.5))
+            self.assertEqual(connection.sock.getsockname(), local)  # still the first socket
+            # Rejected requests never keep a connection, and say nothing about CORS to other origins.
+            for method, extra, status in [("OPTIONS", {"Origin": "http://evil.test"}, 403), ("POST", {"X-Session-Token": "bad"}, 403),
+                                          ("POST", {"Origin": "http://evil.test"}, 403)]:
+                other = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+                other.request(method, "/pcm", body=None if method == "OPTIONS" else pcm, headers={**headers, **extra})
+                response = other.getresponse()
+                response.read()
+                self.assertEqual((response.status, response.getheader("Connection")), (status, "close"))
+                if extra.get("Origin"):
+                    self.assertIsNone(response.getheader("Access-Control-Allow-Origin"))
+                other.close()
+            other = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+            other.request("POST", "/pcm?token=" + session.token, body=pcm, headers={"Origin": origin})
+            self.assertEqual(other.getresponse().status, 403)  # the token is accepted in the header only
+            other.close()
+            # A speaker joining 1.5 s into the stream gets only a short live tail, starting on a frame.
+            with session.lock:
+                self.assertLessEqual(sum(len(frame) for frame in session.recent), host.PREROLL_BYTES)
+                self.assertTrue(all(host.mp3_frame_size(frame) == len(frame) for frame in session.recent))
+            speaker = socket.create_connection(("127.0.0.1", port), timeout=5)
+            speaker.sendall("GET {} HTTP/1.1\r\nHost: x\r\n\r\n".format(session.path).encode())
+            speaker.settimeout(0.3)
+            data = b""
+            try:
+                while True:
+                    data += speaker.recv(65536)
+            except socket.timeout:
+                pass
+            head, _, body = data.partition(b"\r\n\r\n")
+            self.assertIn(b"200", head.split(b"\r\n")[0])
+            self.assertTrue(0 < len(body) <= host.PREROLL_BYTES + 2 * 576, len(body))
+            self.assertEqual(host.mp3_frame_size(body), 576)
+            # New audio then reaches the speaker within a fraction of a second.
+            speaker.settimeout(2)
+            sent = time.monotonic()
+            for _ in range(4):
+                connection.request("POST", "/pcm", body=pcm, headers=headers)
+                connection.getresponse().read()
+            self.assertTrue(speaker.recv(65536))
+            self.assertLess(time.monotonic() - sent, 1)
+            speaker.close()
+            connection.close()
+        finally:
+            session.close()
+
+
 class StreamTests(unittest.TestCase):
     def test_real_ffmpeg_stream_auth_playback_and_cleanup(self):
         import shutil

@@ -1,5 +1,9 @@
 let stream, context, node, session, stopped = true, sending = false;
-let queue = [], abort;
+let queue = [], abort, lastSent = 0;
+// Audio waiting behind the upload in flight. Beyond this the oldest chunk is
+// dropped, so a slow moment costs a short gap instead of a permanent delay.
+const MAX_QUEUED = 8;      // 8 x 50 ms = 400 ms
+const STALL_MS = 5000;     // no successful upload for this long: give up
 async function cleanup() {
   stopped = true;
   abort?.abort();
@@ -9,17 +13,27 @@ async function cleanup() {
   stream = context = node = session = undefined;
   queue = [];
 }
+function takeQueued() {
+  // Everything that piled up goes out in one request, to catch up at once.
+  const parts = queue;
+  queue = [];
+  if (parts.length === 1) return parts[0];
+  const data = new Uint8Array(parts.reduce((size, part) => size + part.byteLength, 0));
+  let offset = 0;
+  for (const part of parts) { data.set(new Uint8Array(part), offset); offset += part.byteLength; }
+  return data.buffer;
+}
 async function drain() {
   if (sending) return;
   sending = true;
   try {
     while (!stopped && queue.length) {
-      const data = queue.shift();
       const response = await fetch(session.upload, {
         method: "POST", headers: {"Content-Type": "application/octet-stream", "X-Session-Token": session.token},
-        body: data, signal: abort.signal
+        body: takeQueued(), signal: abort.signal
       });
       if (!response.ok) throw new Error("Audioverbindung unterbrochen (" + response.status + ")");
+      lastSent = performance.now();
     }
   } catch (error) {
     if (!stopped) {
@@ -39,12 +53,16 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
     session = message.session;
     abort = new AbortController();
     stopped = false;
+    lastSent = performance.now();
     node = new AudioWorkletNode(context, "pcm", {numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2]});
     node.port.onmessage = event => {
       if (stopped) return;
-      if (queue.length >= 20) {
-        cleanup().then(() => chrome.runtime.sendMessage({type: "capture-error", error: "Audioübertragung zu langsam"}));
-        return;
+      if (queue.length >= MAX_QUEUED) {
+        if (performance.now() - lastSent > STALL_MS) {
+          cleanup().then(() => chrome.runtime.sendMessage({type: "capture-error", error: "Audioübertragung zu langsam"}));
+          return;
+        }
+        queue.shift();
       }
       queue.push(event.data);
       drain();
