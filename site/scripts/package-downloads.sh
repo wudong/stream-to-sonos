@@ -26,6 +26,7 @@ fail() { echo "Error: $*" >&2; exit 1; }
 
 command -v python3 >/dev/null || fail 'python3 is required to write the zip.'
 git -C "$source_repo" rev-parse --git-dir >/dev/null 2>&1 || fail "$source_repo is not a Git repository."
+source_repo="$(git -C "$source_repo" rev-parse --show-toplevel)"
 commit="$(git -C "$source_repo" rev-parse --verify "$ref^{commit}")"
 commit_time="$(git -C "$source_repo" log -1 --format=%ct "$commit")"
 
