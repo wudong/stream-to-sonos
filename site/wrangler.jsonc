@@ -1,0 +1,23 @@
+{
+  "$schema": "https://unpkg.com/wrangler@4.94.0/config-schema.json",
+  // Stream to Sonos public website, served by Cloudflare Workers Static
+  // Assets. There is no Worker script: every request is an asset lookup in
+  // ./dist (the output of `npm run build`).
+  "name": "stream-to-sonos-site",
+  "account_id": "022851f48e93f1396ab4fc81a16fb68e",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    // Clean URLs: /download serves download.html, /download.html and
+    // /download/ redirect to /download, / serves index.html.
+    "html_handling": "auto-trailing-slash",
+    // Unknown paths get dist/404.html with a 404 status.
+    "not_found_handling": "404-page"
+  },
+  // workers.dev serves the current deployment; preview URLs serve uploaded
+  // versions (PR previews use `wrangler versions upload --preview-alias`).
+  "workers_dev": true,
+  "preview_urls": true
+  // Security and caching headers: public/_headers (copied into dist).
+  // No custom domain or route is configured yet; see deployment.md.
+}

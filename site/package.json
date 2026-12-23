@@ -1,0 +1,17 @@
+{
+  "name": "stream-to-sonos-site",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Static website for Stream to Sonos, deployed to Cloudflare Workers Static Assets.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node scripts/build.mjs && node --test tests/",
+    "serve": "node scripts/serve.mjs",
+    "package-downloads": "bash scripts/package-downloads.sh"
+  }
+}

@@ -1,0 +1,24 @@
+# Cloudflare Workers Static Assets headers (see wrangler.jsonc).
+# scripts/build.mjs copies this file into dist; Cloudflare applies it and does
+# not serve it. scripts/serve.mjs applies the same rules locally.
+
+# Security headers. The site loads only its own stylesheet, script and icons:
+# no inline script or style, no third-party origin, no network calls from JS.
+/*
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), interest-cohort=()
+  Cross-Origin-Opener-Policy: same-origin
+
+# Immutable caching for content-hashed assets.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Downloads keep stable names, so caches must stay short and revalidate.
+/downloads/*
+  Cache-Control: public, max-age=300, must-revalidate
+
+# HTML is not listed: Cloudflare serves it with
+# "public, max-age=0, must-revalidate", so every visit revalidates.

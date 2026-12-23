@@ -1,0 +1,7 @@
+{
+  "siteName": "Stream to Sonos",
+  "upstreamRepo": "https://github.com/M-Tjalf-K/stream-free-to-sonos",
+  "windowsRelease": "https://github.com/M-Tjalf-K/stream-free-to-sonos/releases/tag/v0.1.0",
+  "castToSonosListing": "https://chromewebstore.google.com/detail/cast-to-sonos/defbpbmenfaikcnhmamnghdlcmahjaib",
+  "macRepo": ""
+}
