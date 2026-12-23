@@ -53,6 +53,7 @@ test('worker starts helper after capture consent, stops and releases native port
           onDisconnect: {addListener: callback => onDisconnect = callback},
           postMessage: message => {
             calls.push(message.type);
+            assert.equal('title' in message, false);
             if (message.type === 'set-group' && failGroup) {
               setImmediate(() => onMessage({id:message.id,error:'groupChangeFailed: speaker offline'}));
               return;
@@ -88,7 +89,8 @@ test('worker starts helper after capture consent, stops and releases native port
   assert.equal((await send({type:'volume',ip:'192.168.1.2',volume:61})).result, 61);
   assert.equal(calls.at(-1), 'disconnect');
   assert.equal((await send({type:'state'})).result.devices[0].volume, 61);  // cache follows volume changes
-  const started = await send({type:'start',tabId:42,ip:'192.168.1.2'});
+  const started = await send({type:'start',tabId:42,ip:'192.168.1.2',title:'Live radio'});
+  assert.equal(started.result.stream.title, 'Live radio');
   assert.equal(started.ok, true);
   assert.equal(started.result.active, true);
   assert.ok(calls.indexOf('capture') < calls.indexOf('start'));
@@ -98,6 +100,15 @@ test('worker starts helper after capture consent, stops and releases native port
   assert.equal(calls.filter(call => call === 'set-group').length, count);
   const stopped = await send({type:'stop'});
   assert.equal(stopped.result.active, false);
+  assert.equal(stopped.result.stream, undefined);
+  assert.equal(stopped.result.retry, undefined);
+  await send({type:'start',tabId:42,ip:'192.168.1.2',title:'Radio'});
+  const lost = await send({type:'capture-error', error:'noAudio'});
+  assert.equal(lost.result.stream, undefined);
+  assert.deepEqual({...lost.result.retry}, {ip:'192.168.1.2',tabId:42});
+  const restarted = await send({type:'start',tabId:42,ip:'192.168.1.2'});
+  assert.equal(restarted.result.retry, undefined);
+  await send({type:'stop'});
   assert.equal(calls.at(-1), 'disconnect');
 });
 
@@ -108,6 +119,7 @@ function popup({stored = {}, devices = [], onSend} = {}) {
       this.tag = tag; this.children = []; this.dataset = {}; this.attributes = {};
       this.textContent = ''; this.disabled = false; this.index = 0; this.text = '';
     }
+    scrollIntoView() {}
     replaceChildren(...children) { this.children = children; this.index = 0; }
     append(...children) { this.children.push(...children.filter(child => child instanceof Element)); }
     setAttribute(name, value) { this.attributes[name] = value; }
@@ -148,11 +160,12 @@ function popup({stored = {}, devices = [], onSend} = {}) {
       return {ok: true, result: message.type === 'volume' ? message.volume : state};
     }}
   };
-  const context = vm.createContext({document, chrome, setInterval: () => 0, console});
+  let poll;
+  const context = vm.createContext({document, chrome, setInterval: callback => poll = callback, console});
   vm.runInContext(fs.readFileSync('extension/i18n.js', 'utf8'), context);
   vm.runInContext(fs.readFileSync('extension/popup.js', 'utf8'), context);
   const settle = async () => { for (let i = 0; i < 5; i++) await new Promise(setImmediate); };
-  return {$: document.getElementById, store, writes, sent, settle, context};
+  return {$: document.getElementById, store, writes, sent, settle, context, poll};
 }
 const room = (ip, name, volume = 20) => ({ip, name, volume, members: [{ip, uuid: ip, name}]});
 const rooms = [room('192.168.1.2', 'Den', 11), room('192.168.1.3', 'Office', 22), room('192.168.1.4', 'Play Room', 33)];
@@ -314,4 +327,75 @@ test('popup never reuses a saved volume for another name, moves it with a change
   await view.settle();
   assert.equal(view.$('volume').value, '30');
   assert.deepEqual(view.store.volumes, {'192.168.1.2': {name: 'Den', volume: 30}});
+});
+
+test('quick mute survives reopening and only restores the matching room after a click', async () => {
+  let view = popup({devices: rooms});
+  await view.settle();
+  await view.$('mute').onclick();
+  assert.equal(view.sent.at(-1).volume, 0);
+  assert.deepEqual(view.store.volumes[rooms[0].ip], {name:'Den', volume:0, restore:11});
+  view = popup({devices: rooms, stored: view.store});
+  await view.settle();
+  assert.equal(view.$('level').value, '0 %');
+  assert.equal(view.sent.length, 1);
+  view.$('devices').value = rooms[1].ip;
+  view.$('devices').onchange();
+  assert.equal(view.$('mute').title, 'Mute');
+  view.$('devices').value = rooms[0].ip;
+  view.$('devices').onchange();
+  view.$('language').onclick();
+  assert.equal(view.$('mute').title, 'Lautstärke wiederherstellen (11 %)');
+  assert.equal(view.store.language, 'de');
+  await view.$('mute').onclick();
+  assert.equal(view.sent.at(-1).volume, 11);
+  assert.deepEqual(view.store.volumes[rooms[0].ip], {name:'Den', volume:11});
+});
+
+test('failed mute leaves preference intact and exposes the error across polls', async () => {
+  const view = popup({devices: rooms, onSend: m => {
+    if (m.type === 'volume') throw Error('helperTimeout');
+  }});
+  await view.settle();
+  await view.$('mute').onclick();
+  await view.poll();
+  assert.equal(view.$('level').value, '11 %');
+  assert.equal(view.store.volumes, undefined);
+  assert.equal(view.$('status').textContent, 'The helper is not responding');
+  assert.equal(view.$('mute').disabled, false);
+});
+
+test('active destination overrides saved choice and retry is scoped to tab and room', async () => {
+  let state = {active:true, status:'streaming', stream:{ip:rooms[1].ip,title:'Live concert',tabId:9}};
+  const view = popup({devices: rooms, onSend: () => state});
+  await view.settle();
+  assert.equal(view.$('source').textContent, 'Live concert');
+  assert.equal(view.$('devices').value, rooms[1].ip);
+  assert.equal(view.$('start').hidden, true);
+  assert.equal(view.$('stop').disabled, false);
+  assert.deepEqual(view.writes, []);
+  state = {active:false, stream:undefined, status:'noAudio', retry:{ip:rooms[1].ip,tabId:9}};
+  await view.poll();
+  assert.equal(view.$('source').textContent, 'Tab');
+  assert.equal(view.$('play-label').textContent, 'Play on Sonos');
+  state = {...state, status:'captureFailed', retry:{ip:rooms[1].ip,tabId:7}};
+  await view.poll();
+  assert.equal(view.$('play-label').textContent, 'Retry playback');
+  view.$('devices').value = rooms[0].ip;
+  view.$('devices').onchange();
+  assert.equal(view.$('play-label').textContent, 'Play on Sonos');
+});
+
+test('empty discovery supports manual submission and keeps all popup hooks in markup', async () => {
+  const html = fs.readFileSync('extension/popup.html', 'utf8');
+  const js = fs.readFileSync('extension/popup.js', 'utf8');
+  for (const [,id] of js.matchAll(/\$\("([^"]+)"\)/g)) assert.ok(html.includes('id="' + id + '"'), id);
+  const view = popup({onSend: m => m.ip ? {devices:rooms, status:'connected'} : {status:'noDevices'}});
+  await view.settle();
+  assert.equal(view.$('start').disabled, true);
+  assert.equal(view.$('refresh').disabled, false);
+  view.$('ip').value = ' 192.168.1.2 ';
+  await view.$('address').onsubmit({preventDefault() {}});
+  assert.deepEqual({...view.sent.at(-1)}, {type:'devices', ip:rooms[0].ip});
+  assert.equal(view.$('start').disabled, false);
 });

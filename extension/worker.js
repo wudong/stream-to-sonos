@@ -26,7 +26,7 @@ function connect() {
     for (const request of pending.values()) { clearTimeout(request.timer); request.reject(new Error(error)); }
     pending.clear();
     if (state.active) {
-      state.active = false;
+      endStream(true);
       state.status = error;
       chrome.action.setBadgeText({text: "!"});
       chrome.runtime.sendMessage({target: "offscreen", type: "stop"}).catch(() => {});
@@ -44,13 +44,20 @@ function native(type, data = {}, timeout = 20000) {
   });
 }
 
-async function stop(status = "Übertragung beendet") {
+function endStream(failed) {
+  if (!failed) delete state.retry;
+  else if (state.stream) state.retry = {ip: state.stream.ip, tabId: state.stream.tabId};
   state.active = false;
+  delete state.stream;
+}
+
+async function stop(status) {
+  endStream(Boolean(status));
   await chrome.runtime.sendMessage({target: "offscreen", type: "stop"}).catch(() => {});
   if (port) {
     try { await native("stop"); } finally { port?.disconnect(); port = undefined; }
   }
-  state.status = status;
+  state.status = status || "Übertragung beendet";
   await chrome.action.setBadgeText({text: ""});
 }
 
@@ -99,6 +106,7 @@ async function handle(message) {
   if (message.type === "start") {
     if (busy || state.active) throw new Error("Eine Übertragung läuft bereits");
     busy = true;
+    delete state.retry;
     try {
       // Request the stream ID before any slow native operation, following the user's click.
       const streamId = await chrome.tabCapture.getMediaStreamId({targetTabId: message.tabId});
@@ -106,6 +114,8 @@ async function handle(message) {
         await chrome.offscreen.createDocument({url: "offscreen.html", reasons: ["USER_MEDIA"], justification: "Tab-Ton lokal an Sonos übertragen"});
       }
       const session = await native("start", {ip: message.ip});
+      // Session-only metadata for a popup opened from another tab. Never sent to the helper.
+      state.stream = {ip: message.ip, tabId: message.tabId, title: message.title || ""};
       state.active = true;
       state.status = "Audiostream startet …";
       const result = await chrome.runtime.sendMessage({target: "offscreen", type: "start", streamId, session});
@@ -113,7 +123,11 @@ async function handle(message) {
       await chrome.action.setBadgeText({text: "ON"});
       await chrome.action.setBadgeBackgroundColor({color: "#167d59"});
       return state;
-    } catch (error) { await stop(error.message).catch(() => {}); throw error; }
+    } catch (error) {
+      await stop(error.message).catch(() => {});
+      state.retry = {ip: message.ip, tabId: message.tabId};
+      throw error;
+    }
     finally { busy = false; }
   }
   throw new Error("Unbekannter Befehl");
@@ -122,7 +136,7 @@ async function handle(message) {
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
   if (sender.id !== chrome.runtime.id || message.target === "offscreen") return;
   handle(message).then(result => respond({ok: true, result}), error => {
-    state.status = error.message;
+    if (message.type !== "volume") state.status = error.message;
     respond({ok: false, error: error.message});
   });
   return true;

@@ -2,6 +2,9 @@
 const SonosI18n = (() => {
   const strings = {
     en: {
+      mute: "Mute", restore: "Restore volume", silent: "Volume is zero. Use the slider to raise it.",
+      empty: "No rooms found", scanning: "Finding rooms…", retry: "Retry playback", stopping: "Stopping…",
+      capturedTab: "Captured tab",
       switchLanguage: "English – switch to German",
       manageGroups: "Manage groups", groupMain: "Main room", groupApply: "Apply group", groupDissolve: "Dissolve group",
       groupHelp: "Choose a main room, then check the rooms to play together. Uncheck a room to remove it. Changing groups can interrupt current Sonos playback.",
@@ -28,11 +31,14 @@ const SonosI18n = (() => {
       noAudio: "No audio signal received from the browser", browserDisconnected: "Audio connection to the browser lost",
       incompleteHeader: "Incomplete message header", invalidMessageSize: "Invalid message size",
       incompleteMessage: "Incomplete message", forbiddenExtension: "Extension not allowed",
-      helperMissing: "Local helper not found. Run the Windows setup first.", nativeExited: "The local helper has exited",
+      helperMissing: "Local helper not found. Run the local setup first.", nativeExited: "The local helper has exited",
       ffmpegExited: "FFmpeg exited: ", audioInterrupted: "Audio connection interrupted (HTTP {code})",
       sonosRejected: "Sonos rejected {action} (HTTP {code}). Check the UPnP setting. {detail}",
     },
     de: {
+      mute: "Stummschalten", restore: "Lautstärke wiederherstellen", silent: "Lautstärke auf null. Mit dem Regler erhöhen.",
+      empty: "Keine Räume gefunden", scanning: "Raumsuche …", retry: "Erneut abspielen", stopping: "Stoppe …",
+      capturedTab: "Übertragener Tab",
       switchLanguage: "Deutsch – zu Englisch wechseln",
       manageGroups: "Gruppen verwalten", groupMain: "Hauptraum", groupApply: "Gruppe übernehmen", groupDissolve: "Gruppe auflösen",
       groupHelp: "Hauptraum wählen und die gemeinsam spielenden Räume anhaken. Haken entfernen, um einen Raum zu lösen. Änderungen können die aktuelle Sonos-Wiedergabe unterbrechen.",
@@ -59,7 +65,7 @@ const SonosI18n = (() => {
       noAudio: "Kein Audiosignal vom Browser empfangen", browserDisconnected: "Audioverbindung zum Browser abgebrochen",
       incompleteHeader: "Unvollständiger Nachrichtenkopf", invalidMessageSize: "Ungültige Nachrichtengröße",
       incompleteMessage: "Unvollständige Nachricht", forbiddenExtension: "Nicht erlaubte Erweiterung",
-      helperMissing: "Lokaler Helfer nicht gefunden. Bitte zuerst das Windows-Setup ausführen.", nativeExited: "Der lokale Helfer wurde beendet",
+      helperMissing: "Lokaler Helfer nicht gefunden. Bitte zuerst das lokale Setup ausführen.", nativeExited: "Der lokale Helfer wurde beendet",
       ffmpegExited: "FFmpeg beendet: ", audioInterrupted: "Audioverbindung unterbrochen (HTTP {code})",
       sonosRejected: "Sonos lehnt {action} ab (HTTP {code}). UPnP-Einstellung prüfen. {detail}",
     },
@@ -85,5 +91,5 @@ const SonosI18n = (() => {
     if (sonos) return messages.sonosRejected.replace("{action}", () => sonos[1] || sonos[2]).replace("{code}", () => sonos[3]).replace("{detail}", () => sonos[4]);
     return message; // Preserve diagnostics from Chrome, the OS, and FFmpeg.
   }
-  return {translate};
+  return {translate, key: message => aliases.get(message) || message};
 })();

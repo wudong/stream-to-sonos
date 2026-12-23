@@ -1,17 +1,101 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><link rel="stylesheet" href="popup.css"></head>
-<body><header class="heading"><h1>Stream to Sonos</h1><button id="language" type="button" data-language="en" title="English – switch to German" aria-label="English – switch to German"><img id="language-flag" src="flags/en.svg" width="20" height="14" alt=""></button></header><p class="sub" data-i18n="subtitle">Tab audio straight to your home network</p>
-<label for="devices" data-i18n="devices">Room or existing group</label><select id="devices"></select>
-<button id="refresh" class="secondary" data-i18n="refresh">Find devices</button>
-<details id="groups"><summary data-i18n="manageGroups">Manage groups</summary>
-<p class="group-note" data-i18n="groupHelp">Choose a main room, then check the rooms to play together. Uncheck a room to remove it. Changing groups can interrupt current Sonos playback.</p>
-<fieldset id="group-controls"><label for="group-main" data-i18n="groupMain">Main room</label><select id="group-main"></select>
-<div id="group-rooms"></div>
-<button id="group-apply" data-i18n="groupApply">Apply group</button><button id="group-dissolve" class="secondary" data-i18n="groupDissolve">Dissolve group</button></fieldset>
-<p id="group-hint" class="group-note" role="status"></p></details>
-<details><summary data-i18n="manual">Add a device manually</summary><div class="manual"><input id="ip" placeholder="192.168.178.42" aria-label="Sonos IP address"><button id="add" data-i18n="add">Add</button></div></details>
-<p class="source"><span data-i18n="source">Source:</span> <span id="source">Current tab</span></p>
-<button id="start" data-i18n="start">Play on Sonos</button><button id="stop" class="secondary" disabled data-i18n="stop">Stop streaming</button>
-<label for="volume"><span data-i18n="volume">Volume</span> <output id="level">–</output></label><input id="volume" type="range" min="0" max="100" value="25" disabled>
-<p id="status" role="status">Ready</p><p class="foot" data-i18n="footer">Local · no account · audio delay applies</p>
-<script src="i18n.js"></script><script src="popup.js"></script></body></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Stream to Sonos</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <img src="icons/128.png" alt="" width="34" height="34">
+    <h1>Stream to Sonos</h1>
+    <button id="language" aria-label="English – switch to German">
+      <img id="language-flag" src="flags/en.svg" width="18" height="13" alt="">
+      <span id="language-code">EN</span>
+    </button>
+  </header>
+  <main>
+    <div class="route">
+      <div class="source">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M2 9h20M6 6.5h1"/></svg>
+        <span data-i18n="source">Source:</span><span id="source" dir="auto">Current tab</span>
+      </div>
+      <div class="destination">
+        <svg class="speaker" aria-hidden="true" viewBox="0 0 48 56">
+          <rect x="5" y="3" width="34" height="50" rx="10" fill="currentColor"/>
+          <circle cx="22" cy="15" r="3" class="cone"/>
+          <circle cx="22" cy="35" r="10" class="cone"/>
+          <circle cx="22" cy="35" r="4" fill="currentColor"/>
+          <path d="M44 20q4 8 0 16"/>
+        </svg>
+        <div class="choice">
+          <label for="devices" data-i18n="devices">Room or existing group</label>
+          <select id="devices" disabled></select>
+          <span id="destination-name" aria-hidden="true"></span>
+        </div>
+        <svg aria-hidden="true" class="arrow" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+      </div>
+    </div>
+    <div class="feedback">
+      <p id="status" role="status"></p>
+      <button id="refresh" disabled>
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 7M20 5v6h-6"/></svg>
+        <span data-i18n="refresh">Find devices</span>
+      </button>
+    </div>
+    <button id="start" class="transport" disabled>
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 4v16l14-8z"/></svg>
+      <span id="play-label" data-i18n="start">Play on Sonos</span>
+    </button>
+    <button id="stop" class="transport" hidden disabled>
+      <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>
+      <span data-i18n="stop">Stop streaming</span>
+    </button>
+    <div class="sound">
+      <button id="mute" disabled aria-label="Mute">
+        <svg aria-hidden="true" viewBox="0 0 24 24">
+          <path d="M3 9h4l5-4v14l-5-4H3z"/>
+          <path class="waves" d="M16 9q2 3 0 6m3-9q5 6 0 12"/>
+          <path class="cross" d="m16 10 5 5m0-5-5 5"/>
+        </svg>
+      </button>
+      <label for="volume" data-i18n="volume">Volume</label>
+      <input id="volume" type="range" min="0" max="100" value="0" disabled>
+      <output id="level" for="volume">–</output>
+    </div>
+    <details id="groups" name="tools">
+      <summary>
+        <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="11" height="16" rx="2"/><circle cx="8.5" cy="15" r="2.5"/><path d="M8 9h1m9 9h1a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2h-3"/></svg>
+        <span data-i18n="manageGroups">Manage groups</span>
+      </summary>
+      <p data-i18n="groupHelp"></p>
+      <fieldset id="group-controls">
+        <label for="group-main" data-i18n="groupMain">Main room</label>
+        <select id="group-main"></select>
+        <div id="group-rooms"></div>
+        <div class="actions">
+          <button id="group-apply" data-i18n="groupApply">Apply group</button>
+          <button id="group-dissolve" data-i18n="groupDissolve">Dissolve group</button>
+        </div>
+      </fieldset>
+      <p id="group-hint" role="status"></p>
+    </details>
+    <details id="manual" name="tools">
+      <summary>
+        <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12h8m-4-4v8"/></svg>
+        <span data-i18n="manual">Add a device manually</span>
+      </summary>
+      <form id="address">
+        <input id="ip" placeholder="192.168.178.42" aria-label="Sonos IP address" required autocomplete="off">
+        <button id="add" data-i18n="add" disabled>Add</button>
+      </form>
+    </details>
+  </main>
+  <footer>
+    <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+    <span data-i18n="footer">Local · no account · audio delay applies</span>
+  </footer>
+  <script src="i18n.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

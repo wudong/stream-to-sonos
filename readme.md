@@ -2,9 +2,9 @@
 
 Streams the audio of a Chrome tab to Sonos speakers on your local network: YouTube, podcasts, live streams. No Sonos login, cloud server, or telemetry. Supports rooms and groups, volume control, and group management.
 
-This is an unofficial, community-style macOS port of [M-Tjalf-K/stream-free-to-sonos](https://github.com/M-Tjalf-K/stream-free-to-sonos) (MIT). Upstream officially supports Windows only and ships a Windows installer, which is not included or changed here — use the upstream repository on Windows. See [UPSTREAM.md](UPSTREAM.md) for what was imported. The Chrome extension is unchanged; the port adds a macOS installer and small portability fixes in the helper.
+This is an unofficial, community-style macOS port of [M-Tjalf-K/stream-free-to-sonos](https://github.com/M-Tjalf-K/stream-free-to-sonos) (MIT). Upstream officially supports Windows only and ships a Windows installer, which is not included or changed here — use the upstream repository on Windows. See [UPSTREAM.md](UPSTREAM.md) for what was imported. This port adds a macOS installer, helper portability fixes and a redesigned Chrome popup.
 
-![Stream to Sonos extension with a selected Sonos group, playback controls, and volume adjustment](docs/images/stream-to-sonos.png)
+<img src="docs/images/stream-to-sonos.png" width="384" alt="Stream to Sonos with the Living Room and Kitchen group selected at 38% volume">
 
 ## Requirements
 
@@ -41,11 +41,15 @@ The script does not install or enable the extension in Chrome; step 3 is manual.
 ## Usage
 
 1. Open a tab with audio and start playback.
-2. Open **Stream to Sonos**, click **Find devices**, and select a room or an existing group.
+2. Open **Stream to Sonos** and choose a room or group. Discovery runs automatically when the list is empty. Click **Find devices** to refresh it.
 3. Click **Play on Sonos**. You can then close the popup.
 4. Click **Stop streaming** to end streaming and restore local audio playback.
 
 The popup remembers your last selected room or group and reopens with it instead of the first device. It is found again by address, or by name if its address changed; if it is not on the network, the first device is selected and your saved choice is kept for later. A volume you set with the slider is remembered per room or group. That saved volume is shown while nothing is streaming and is set on Sonos when you click **Play on Sonos**; merely opening the popup or switching rooms never changes a speaker's volume. While streaming, the slider shows the volume Sonos reported. A room's saved volume is not reused for a group formed around it. These choices are stored only in Chrome's local extension storage.
+
+Click the speaker icon beside **Volume** to set the selected room or group to zero. Click again to restore its previous slider level, even after closing and reopening the popup. This changes the Sonos volume immediately, including when other audio is playing. If the volume was already zero, use the slider to choose a level.
+
+While streaming, the popup shows the original tab title and destination even when opened from another tab. The title is a snapshot taken at startup and stays in extension memory only until playback ends. If playback fails, reopen the popup on the same tab with the same room selected and click **Retry playback**. Starting from another tab plays that tab instead.
 
 The flag icon in the top-right corner switches between English and Deutsch. If automatic discovery finds no devices, enter a Sonos device's IP address manually; verified devices are remembered locally.
 
@@ -80,7 +84,7 @@ python3 -m unittest discover -s tests -v
 node --test tests/test_extension.cjs
 ```
 
-Changes relative to upstream are limited to `helper/host.py` (cross-platform FFmpeg lookup and network-interface enumeration; Windows behavior is kept), its tests, and the macOS scripts.
+Changes relative to upstream include the extension UI, playback state and local preferences, tests, macOS scripts, and cross-platform FFmpeg lookup and network-interface enumeration in `helper/host.py`.
 
 ## License
 

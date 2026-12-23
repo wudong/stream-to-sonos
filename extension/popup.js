@@ -3,9 +3,28 @@ let tabId, active = false;
 let language = "en", currentStatus = "ready", sourceTitle = "";
 let devices = [], groupWorking = false, savedDevice = null, volumes = {};
 const t = message => SonosI18n.translate(message, language);
+let stream, pending = true, revision = 0, lastState;
 function showStatus(message) {
   currentStatus = message;
-  $("status").textContent = t(message);
+  const key = SonosI18n.key(message);
+  const busy = ["searching", "starting", "streamStarting", "stopping", "groupUpdating"].includes(key);
+  const normal = ["ready", "connected", "streaming", "stopped", "groupUpdated"].includes(key);
+  const tone = busy ? "busy" : normal ? "ok" : key === "noDevices" ? "empty" : "error";
+  $("status").dataset.tone = tone;
+  if ($("status").textContent !== t(message)) $("status").textContent = t(message);
+  updateDestination();
+}
+function updateDestination() {
+  const name = $("devices").selectedOptions[0]?.textContent;
+  $("devices").title = name || "";
+  $("destination-name").textContent = name || t(currentStatus === "searching" ? "scanning" : "empty");
+  const retry = lastState?.retry;
+  const sameTarget = retry && retry.ip === $("devices").value && retry.tabId === tabId;
+  $("play-label").textContent = t(sameTarget && $("status").dataset.tone === "error" ? "retry" : "start");
+}
+function showSource() {
+  const title = active ? stream?.title || t("capturedTab") : sourceTitle || t("currentTab");
+  $("source").textContent = $("source").title = title;
 }
 function applyLanguage(value) {
   language = value === "de" ? "de" : "en";
@@ -16,7 +35,9 @@ function applyLanguage(value) {
   $("language").setAttribute("aria-label", t("switchLanguage"));
   document.querySelectorAll("[data-i18n]").forEach(element => { element.textContent = t(element.dataset.i18n); });
   $("ip").setAttribute("aria-label", t("ip"));
-  $("source").textContent = sourceTitle || t("currentTab");
+  $("language-code").textContent = language.toUpperCase();
+  showSource();
+  updateMute();
   showStatus(currentStatus);
   updateGroupControls();
 }
@@ -31,7 +52,12 @@ function validVolumes(value) {
   const result = {};
   if (!value || typeof value !== "object" || Array.isArray(value)) return result;
   for (const [ip, entry] of Object.entries(value).slice(-32)) {
-    if (ip.length <= 64 && entry && typeof entry.name === "string" && entry.name.length <= 256 && Number.isInteger(entry.volume) && entry.volume >= 0 && entry.volume <= 100) result[ip] = {name: entry.name, volume: entry.volume};
+    if (ip.length <= 64 && entry && typeof entry.name === "string" && entry.name.length <= 256 && Number.isInteger(entry.volume) && entry.volume >= 0 && entry.volume <= 100) {
+      result[ip] = {name: entry.name, volume: entry.volume};
+      if (entry.volume === 0 && Number.isInteger(entry.restore) && entry.restore > 0 && entry.restore <= 100) {
+        result[ip].restore = entry.restore;
+      }
+    }
   }
   return result;
 }
@@ -40,9 +66,10 @@ function savedVolume(option) {
   return entry && entry.name === option.textContent ? entry.volume : undefined;
 }
 function storeVolumes() { chrome.storage.local.set({volumes}).catch(() => {}); }
-function rememberVolume(option, volume) {
+function rememberVolume(option, volume, restore) {
   delete volumes[option.value];  // Re-insert as newest; the oldest entries are dropped first.
   volumes[option.value] = {name: option.textContent, volume};
+  if (restore) volumes[option.value].restore = restore;
   volumes = validVolumes(volumes);
   storeVolumes();
 }
@@ -70,7 +97,10 @@ async function send(type, data = {}) {
   return reply.result;
 }
 function render(state) {
+  lastState = state;
+  stream = state.stream;
   active = state.active;
+  showSource();
   groupWorking = Boolean(state.groupBusy);
   showStatus(state.status);
   if (state.devices) {
@@ -79,7 +109,7 @@ function render(state) {
     $("devices").replaceChildren(...state.devices.map(device => {
       const option = document.createElement("option"); option.value = device.ip; option.textContent = device.name; option.dataset.volume = device.volume; return option;
     }));
-    const choice = pickDevice(devices, savedDevice, selected);
+    const choice = active && stream ? {ip: stream.ip} : pickDevice(devices, savedDevice, selected);
     if (choice.ip) $("devices").value = choice.ip;
     // Refresh a saved address or name that changed. A saved device that is
     // merely absent stays saved until the user picks or plays another one.
@@ -92,10 +122,19 @@ function render(state) {
     updateVolume();
     renderGroups();
   }
-  $("start").disabled = active || groupWorking || !$("devices").value;
-  $("stop").disabled = !active || groupWorking;
-  $("refresh").disabled = $("add").disabled = $("devices").disabled = active || groupWorking;
-  $("volume").disabled ||= groupWorking;
+  updateControls();
+}
+function updateControls() {
+  const locked = pending || groupWorking;
+  const missing = !$("devices").value;
+  $("start").hidden = active;
+  $("stop").hidden = !active;
+  $("start").disabled = active || locked || missing;
+  $("stop").disabled = !active || locked;
+  $("refresh").disabled = $("add").disabled = $("ip").disabled = active || locked;
+  $("devices").disabled = active || locked || missing;
+  $("volume").disabled = locked || missing;
+  updateMute();
   updateGroupControls();
 }
 function rooms() {
@@ -125,39 +164,68 @@ function renderGroupRooms() {
 function updateGroupControls() {
   const main = $("group-main").value;
   const group = devices.find(item => item.members?.some(room => room.ip === main));
-  $("group-controls").disabled = active || groupWorking || !main;
+  $("group-controls").disabled = pending || active || groupWorking || !main;
   $("group-dissolve").disabled = !group || group.members.length < 2;
-  $("group-hint").textContent = t(groupWorking ? "groupUpdating" : active ? "groupWhileStreaming" : !main ? "groupNoRooms" : "groupMainHint");
+  const hint = groupWorking ? "groupUpdating" : active ? "groupWhileStreaming" : !main ? "groupNoRooms" : "groupMainHint";
+  if ($("group-hint").textContent !== t(hint)) $("group-hint").textContent = t(hint);
 }
 async function changeGroup(dissolve = false) {
   if (active || groupWorking) return;
   const ip = $("group-main").value;
   const members = dissolve ? [ip] : [...$("group-rooms").querySelectorAll("input:checked")].map(input => input.value);
   groupWorking = true;
-  updateGroupControls();
-  $("start").disabled = $("refresh").disabled = $("add").disabled = $("devices").disabled = $("volume").disabled = true;
+  updateControls();
   showStatus("groupUpdating");
   try {
     render(await send("set-group", {ip, members, dissolve}));
     $("devices").value = ip;
     rememberDevice();
     updateVolume();
-  } catch (error) {
-    try { render(await send("state")); } catch { /* Keep the original error. */ }
-    showStatus(error.message);
+    $("groups").open = false;
   } finally {
     groupWorking = false;
-    updateGroupControls();
+    updateControls();
   }
 }
 function updateVolume() {
   const option = $("devices").selectedOptions[0];
-  $("volume").disabled = !option;
-  if (!option) return;
+  updateDestination();
+  if (!option) {
+    $("volume").value = 0;
+    $("level").value = "–";
+    return;
+  }
   // While streaming, show what Sonos reported. Otherwise show the saved
   // preference, which is what the next stream will be set to.
   const volume = active ? option.dataset.volume : savedVolume(option) ?? option.dataset.volume;
-  $("volume").value = volume; $("level").value = volume + " %";
+  $("volume").value = volume;
+  $("level").value = volume + " %";
+  updateMute();
+}
+function restoreLevel() {
+  const option = $("devices").selectedOptions[0];
+  return savedVolume(option) === 0 ? volumes[option.value].restore : undefined;
+}
+function updateMute() {
+  const muted = Boolean($("devices").value) && $("volume").value === "0";
+  const restore = restoreLevel();
+  let label = t("mute");
+  if (muted) label = restore ? t("restore") + " (" + restore + " %)" : t("silent");
+  $("mute").dataset.muted = String(muted);
+  $("mute").disabled = $("volume").disabled || (muted && !restore);
+  $("mute").title = label;
+  $("mute").setAttribute("aria-label", label);
+}
+async function setVolume(volume, restore) {
+  const option = $("devices").selectedOptions[0];
+  try {
+    await send("volume", {ip: option.value, volume});
+    option.dataset.volume = volume;
+    rememberVolume(option, volume, restore);
+    showStatus(lastState.status);
+  } finally {
+    updateVolume();
+  }
 }
 async function applySavedVolume() {
   const option = $("devices").selectedOptions[0], volume = savedVolume(option);
@@ -166,44 +234,110 @@ async function applySavedVolume() {
   option.dataset.volume = volume;
   updateVolume();
 }
+// Serialize popup commands. A poll started before a command must not undo its result.
 async function action(task) {
-  try { await task(); } catch (error) { showStatus(error.message); }
+  const focused = document.activeElement;
+  revision++;
+  pending = true;
+  updateControls();
+  try { await task(); }
+  catch (error) {
+    try { render(await send("state")); } catch { /* Keep the command error. */ }
+    showStatus(error.message);
+    $("status").scrollIntoView({block: "nearest"});
+  } finally {
+    pending = false;
+    updateControls();
+    if (focused && document.activeElement === document.body && focused !== document.body) {
+      const transport = focused === $("start") || focused === $("stop");
+      (transport ? $(active ? "stop" : "start") : focused).focus({preventScroll: true});
+    }
+  }
 }
-$("language").onclick = () => action(async () => {
+$("language").onclick = () => {
   applyLanguage(language === "en" ? "de" : "en");
-  await chrome.storage.local.set({language});
-});
+  chrome.storage.local.set({language}).catch(error => showStatus(error.message));
+};
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area === "local" && changes.language) applyLanguage(changes.language.newValue);
   if (area === "local" && changes.volumes) volumes = validVolumes(changes.volumes.newValue);
   if (area === "local" && changes.device) savedDevice = validDevice(changes.device.newValue);
 });
-$("refresh").onclick = () => action(async () => { showStatus("searching"); render(await send("devices")); });
-$("add").onclick = () => action(async () => render(await send("devices", {ip: $("ip").value.trim()})));
+async function discover(ip) {
+  showStatus("searching");
+  render(await send("devices", ip ? {ip} : {}));
+}
+$("refresh").onclick = () => action(() => discover());
+$("address").onsubmit = event => {
+  event.preventDefault();
+  const ip = $("ip").value.trim();
+  if (!ip) return showStatus("invalidIP");
+  return action(async () => {
+    await discover(ip);
+    if (devices.length) $("manual").open = false;
+  });
+};
 $("devices").onchange = () => { rememberDevice(); updateVolume(); $("group-main").value = $("devices").value; renderGroupRooms(); };
 $("group-main").onchange = renderGroupRooms;
-$("group-apply").onclick = () => changeGroup();
-$("group-dissolve").onclick = () => changeGroup(true);
-$("start").onclick = () => action(async () => { $("start").disabled = true; showStatus("starting"); rememberDevice(); try { render(await send("start", {tabId, ip: $("devices").value})); await applySavedVolume(); } finally { $("start").disabled = active || !$("devices").value; } });
-$("stop").onclick = () => action(async () => render(await send("stop")));
-$("volume").oninput = () => { $("level").value = $("volume").value + " %"; };
-$("volume").onchange = () => action(async () => {
-  const option = $("devices").selectedOptions[0], volume = Number($("volume").value);
-  await send("volume", {ip: option.value, volume});
-  option.dataset.volume = volume;
-  rememberVolume(option, volume);
+$("group-apply").onclick = () => action(() => changeGroup());
+$("group-dissolve").onclick = () => action(() => changeGroup(true));
+$("start").onclick = () => action(async () => {
+  showStatus("starting");
+  rememberDevice();
+  render(await send("start", {tabId, title: sourceTitle, ip: $("devices").value}));
+  await applySavedVolume();
 });
+$("stop").onclick = () => action(async () => {
+  showStatus("stopping");
+  render(await send("stop"));
+});
+$("volume").oninput = () => { $("level").value = $("volume").value + " %"; };
+$("volume").onchange = () => action(() => setVolume(Number($("volume").value)));
+$("mute").onclick = () => action(() => {
+  const volume = Number($("volume").value);
+  return volume ? setVolume(0, volume) : setVolume(restoreLevel());
+});
+for (const id of ["groups", "manual"]) {
+  $(id).ontoggle = () => {
+    if ($(id).open) $(id).scrollIntoView({block: "nearest"});
+  };
+}
 action(async () => {
   const settings = await chrome.storage.local.get(["language", "device", "volumes"]);
   applyLanguage(settings.language);
   savedDevice = validDevice(settings.device);
   volumes = validVolumes(settings.volumes);
-  if (settings.volumes !== undefined && JSON.stringify(volumes) !== JSON.stringify(settings.volumes)) Object.keys(volumes).length ? storeVolumes() : chrome.storage.local.remove("volumes").catch(() => {});
+  if (settings.volumes !== undefined && JSON.stringify(volumes) !== JSON.stringify(settings.volumes)) {
+    if (Object.keys(volumes).length) storeVolumes();
+    else chrome.storage.local.remove("volumes").catch(() => {});
+  }
   if (settings.device !== undefined && !savedDevice) chrome.storage.local.remove("device").catch(() => {});
   const [tab] = await chrome.tabs.query({active: true, currentWindow: true});
-  tabId = tab?.id; sourceTitle = tab?.title || ""; $("source").textContent = sourceTitle || t("currentTab");
+  tabId = tab?.id;
+  sourceTitle = tab?.title || "";
+  showSource();
   const state = await send("state");
   render(state);
-  if (!state.devices.length) { showStatus("searching"); render(await send("devices")); }
+  if (!state.devices.length && !active && !groupWorking) await discover();
 });
-setInterval(() => action(async () => { const state = await send("state"); showStatus(state.status); if (active !== state.active || groupWorking !== Boolean(state.groupBusy)) render(state); }), 1000);
+let pollFailed = false;
+setInterval(async () => {
+  if (pending) return;
+  const before = revision;
+  try {
+    const state = await send("state");
+    if (pending || before !== revision) return;
+    if (!lastState || active !== state.active || groupWorking !== Boolean(state.groupBusy) || stream?.ip !== state.stream?.ip) {
+      render(state);
+    } else if (pollFailed || state.status !== lastState.status) {
+      lastState = state;
+      showStatus(state.status);
+    }
+    pollFailed = false;
+  } catch (error) {
+    if (before === revision) {
+      pollFailed = true;
+      showStatus(error.message);
+    }
+  }
+}, 1000);
