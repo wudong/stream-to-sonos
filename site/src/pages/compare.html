@@ -1,0 +1,149 @@
+---
+title: Stream to Sonos compared with Cast to Sonos
+description: A factual side-by-side of two ways to play Chrome tab audio on Sonos: the local, open-source Stream to Sonos and the Cast to Sonos Chrome Web Store extension.
+---
+<section class="page-head">
+  <div class="wrap narrow">
+    <p class="eyebrow">Compare</p>
+    <h1>Stream to Sonos and Cast to Sonos</h1>
+    <p class="lede">Both play the audio of a Chrome tab on Sonos speakers. They get there by different designs, and each design is better for some people. This page sets them side by side using only public information.</p>
+    <p class="note"><strong>Sources and fairness.</strong> Statements about Cast to Sonos come from its <a href="{{castToSonosListing}}" rel="noopener">Chrome Web Store listing</a> as read on {{listingReadDate}}; quoted text is copied from that listing. We have not tested or inspected Cast to Sonos, and listings change, so check the listing for the current details. Statements about Stream to Sonos come from this project's <a href="{{projectRepo}}" rel="noopener">source code and README</a>.</p>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <h2 class="section-title">The short version</h2>
+    <ul class="card-grid two">
+      <li class="card">
+        <h3>Stream to Sonos</h3>
+        <p>A Chrome extension plus a helper program on your computer. The helper encodes the audio and your speaker fetches it over your own network. No account, no subscription and no telemetry, and the source is open. Setup takes several manual steps, and there is no video sync.</p>
+      </li>
+      <li class="card">
+        <h3>Cast to Sonos</h3>
+        <p>An extension you install from the Chrome Web Store, with no helper to set up. You sign in with your Sonos account, and it offers a free plan and paid plans. Its listing describes automatic video sync and controls that appear inside the Sonos app.</p>
+      </li>
+    </ul>
+  </div>
+</section>
+
+<section class="band alt">
+  <div class="wrap">
+    <h2 class="section-title">Side by side</h2>
+    <table class="compare">
+      <thead>
+        <tr><th scope="col">Topic</th><th scope="col">Stream to Sonos</th><th scope="col">Cast to Sonos</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th scope="row">Installation</th>
+          <td data-label="Stream to Sonos">Download a companion package, run its installer, then load the extension in Chrome by hand. Not in the Chrome Web Store.</td>
+          <td data-label="Cast to Sonos">Install from the Chrome Web Store. No helper program.</td>
+        </tr>
+        <tr>
+          <th scope="row">Account</th>
+          <td data-label="Stream to Sonos">None. Speakers are found on the local network.</td>
+          <td data-label="Cast to Sonos">Sonos account sign-in. The listing says: “Your login is done through the Sonos website, so we never see or store your password.”</td>
+        </tr>
+        <tr>
+          <th scope="row">Where the audio goes</th>
+          <td data-label="Stream to Sonos">From your computer to the speaker over your LAN. No server on the internet is involved.</td>
+          <td data-label="Cast to Sonos">The listing does not describe the route in detail. Its changelog refers to a “streaming service” and to “dedicated servers in Europe and the US”, with the extension choosing “the best server based on your location”.</td>
+        </tr>
+        <tr>
+          <th scope="row">Price</th>
+          <td data-label="Stream to Sonos">Free. No tiers, trials or purchases.</td>
+          <td data-label="Cast to Sonos">A free plan, a premium trial and a premium plan. The store marks it “Offers in-app purchases”.</td>
+        </tr>
+        <tr>
+          <th scope="row">Audio quality</th>
+          <td data-label="Stream to Sonos">192 kbit/s stereo MP3 for everyone. Not adjustable in the popup.</td>
+          <td data-label="Cast to Sonos">Depends on the plan, and the listing currently gives two sets of figures. An announcement at the top says “Free audio quality upgrade for free users to 192kbps” and “Stereo users now get an improved 256kbps bitrate”. The description below it says premium users get “stereo audio streaming (up to 320 kbps) while free users get reliable mono audio (128 kbps)”.</td>
+        </tr>
+        <tr>
+          <th scope="row">Video sync</th>
+          <td data-label="Stream to Sonos">None. Sound runs a few seconds behind the picture.</td>
+          <td data-label="Cast to Sonos">Listed as “Automatic Video Sync”, which “measures your Sonos delay and syncs video playback to match”.</td>
+        </tr>
+        <tr>
+          <th scope="row">Rooms and groups</th>
+          <td data-label="Stream to Sonos">Choose a room or an existing group, and form or dissolve groups in the popup. Volume control with a saved level per room or group.</td>
+          <td data-label="Cast to Sonos">“Household &amp; Device Selection”, with play, pause and volume “directly from the Sonos app or Cast to Sonos”. The listing does not mention creating groups.</td>
+        </tr>
+        <tr>
+          <th scope="row">Sonos app integration</th>
+          <td data-label="Stream to Sonos">Plays as a plain stream. No artwork or title in the Sonos app.</td>
+          <td data-label="Cast to Sonos">The listing says it shows “the current audio thumbnail and a Cast to Sonos logo in the Sonos app”.</td>
+        </tr>
+        <tr>
+          <th scope="row">Data and analytics</th>
+          <td data-label="Stream to Sonos">No analytics or telemetry. Nothing is sent outside your network. Preferences stay in Chrome's local storage.</td>
+          <td data-label="Cast to Sonos">The listing says: “We only store a temporary access key to communicate with your Sonos system” and “Analytics are minimal and limited strictly to operational needs.”</td>
+        </tr>
+        <tr>
+          <th scope="row">Platforms</th>
+          <td data-label="Stream to Sonos">Google Chrome 116 or later. macOS through this project's companion package, Windows through the upstream installer. No Linux installer yet.</td>
+          <td data-label="Cast to Sonos">The listing names no operating-system requirement. As an extension without a helper, it should not depend on one.</td>
+        </tr>
+        <tr>
+          <th scope="row">Languages</th>
+          <td data-label="Stream to Sonos">English and German.</td>
+          <td data-label="Cast to Sonos">47 languages, according to the store.</td>
+        </tr>
+        <tr>
+          <th scope="row">Source code</th>
+          <td data-label="Stream to Sonos">Open, MIT license. The helper is a single Python file.</td>
+          <td data-label="Cast to Sonos">The listing links no source repository.</td>
+        </tr>
+        <tr>
+          <th scope="row">Support</th>
+          <td data-label="Stream to Sonos">Community project. No support commitment.</td>
+          <td data-label="Cast to Sonos">A support contact and “regular updates”, per the listing.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <h2 class="section-title">Which one fits you</h2>
+    <ul class="card-grid two">
+      <li class="card">
+        <h3>Stream to Sonos is the better fit if you…</h3>
+        <ul class="ticks">
+          <li>want the audio to stay on your own network</li>
+          <li>prefer not to connect your Sonos account to a third party</li>
+          <li>want stereo without a subscription</li>
+          <li>like being able to read the code that runs</li>
+          <li>are comfortable running an installer and using Terminal once</li>
+        </ul>
+      </li>
+      <li class="card">
+        <h3>Cast to Sonos is the better fit if you…</h3>
+        <ul class="ticks">
+          <li>want to install from the Chrome Web Store and be done</li>
+          <li>watch video and need the picture matched to the sound</li>
+          <li>cannot or do not want to install a helper program</li>
+          <li>want an interface in a language other than English or German</li>
+          <li>want track artwork and controls inside the Sonos app</li>
+        </ul>
+      </li>
+    </ul>
+  </div>
+</section>
+
+<section class="band alt">
+  <div class="wrap narrow prose">
+    <h2>Why the designs differ</h2>
+    <p>A Sonos speaker plays a stream by fetching it from an address, and a Chrome extension cannot offer such an address by itself. Stream to Sonos solves that with a program on your computer; that is what makes it local, and also what makes it harder to install. An extension-only product has to provide the address some other way. <a href="/how-it-works#why-a-helper">How it works</a> explains the constraint in more detail.</p>
+    <h2>Sources</h2>
+    <ul>
+      <li><a href="{{castToSonosListing}}" rel="noopener">Cast to Sonos on the Chrome Web Store</a> (extension ID <code>defbpbmenfaikcnhmamnghdlcmahjaib</code>), read on {{listingReadDate}}.</li>
+      <li><a href="{{projectRepo}}" rel="noopener">Stream to Sonos source code and README</a> on GitHub.</li>
+      <li><a href="{{upstreamRepo}}" rel="noopener">M-Tjalf-K/stream-free-to-sonos</a>, the upstream project this work is based on, and its README.</li>
+      <li>The <code>readme.md</code> inside the <a href="/download#macos">companion package</a>, which documents the macOS port.</li>
+    </ul>
+    <p class="note"><strong>Independent projects.</strong> Stream to Sonos and Cast to Sonos are separate, independent projects. Neither is affiliated with the other, and neither is affiliated with or endorsed by Sonos, Inc. or Google LLC. Product names belong to their respective owners. If something here is out of date or wrong, the store listing is the authority for Cast to Sonos.</p>
+  </div>
+</section>

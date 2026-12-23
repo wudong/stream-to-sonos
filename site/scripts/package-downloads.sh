@@ -77,7 +77,8 @@ SH
 cat > "$stage/PACKAGE-INFO.txt" <<TXT
 Stream to Sonos: macOS companion package
 Version:       $version
-Source commit: $commit (stream-to-sonos)
+Source commit: $commit
+Source:        https://github.com/wudong/stream-to-sonos
 Upstream:      https://github.com/M-Tjalf-K/stream-free-to-sonos (MIT)
 
 Contents

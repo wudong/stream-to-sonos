@@ -3,5 +3,6 @@
   "upstreamRepo": "https://github.com/M-Tjalf-K/stream-free-to-sonos",
   "windowsRelease": "https://github.com/M-Tjalf-K/stream-free-to-sonos/releases/tag/v0.1.0",
   "castToSonosListing": "https://chromewebstore.google.com/detail/cast-to-sonos/defbpbmenfaikcnhmamnghdlcmahjaib",
-  "macRepo": ""
+  "listingReadDate": "23 December 2026",
+  "projectRepo": "https://github.com/wudong/stream-to-sonos"
 }

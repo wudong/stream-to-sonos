@@ -1,0 +1,57 @@
+---
+title: Privacy: Stream to Sonos
+description: Stream to Sonos collects no data. The software works only on your local network, and this website has no analytics, cookies or third-party requests.
+---
+<section class="page-head">
+  <div class="wrap narrow">
+    <p class="eyebrow">Privacy</p>
+    <h1>No data collection</h1>
+    <p class="lede">Stream to Sonos has no account, no server and no telemetry. There is nothing for us to collect, and no one to send it to.</p>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap narrow prose">
+    <h2>The software</h2>
+    <ul>
+      <li><strong>No account.</strong> You do not sign in to Sonos or to this project.</li>
+      <li><strong>No cloud service.</strong> Audio is encoded on your computer and fetched by your speaker over your local network.</li>
+      <li><strong>No telemetry.</strong> The extension and the helper send no analytics, crash reports or update checks.</li>
+      <li><strong>Local connections only.</strong> The helper talks to Chrome, to the extension on <code>127.0.0.1</code>, and to private IPv4 addresses on your network: SSDP for discovery and Sonos UPnP on port 1400.</li>
+      <li><strong>No third-party code in the helper.</strong> It uses the Python standard library and your installed FFmpeg.</li>
+    </ul>
+
+    <h2>What is stored on your computer</h2>
+    <ul>
+      <li>Your last selected room or group, its saved volume and your language choice, in Chrome's local extension storage.</li>
+      <li>The addresses of Sonos devices the helper has found or you have entered, in the helper's folder.</li>
+      <li>The title of the tab being streamed, in extension memory only, until playback ends.</li>
+    </ul>
+    <p>No audio is recorded or kept. Removing the extension and running the uninstaller deletes all of the above.</p>
+
+    <h2>Extension permissions</h2>
+    <ul>
+      <li><code>activeTab</code> and <code>tabCapture</code>: capture the audio of the tab you start streaming from, after you click.</li>
+      <li><code>offscreen</code>: process that audio in an invisible page.</li>
+      <li><code>nativeMessaging</code>: talk to the local helper.</li>
+      <li><code>storage</code>: remember your room, volume and language.</li>
+      <li>Host access to <code>http://127.0.0.1/*</code>: hand the audio to the helper on your own machine.</li>
+    </ul>
+    <p>The extension has no access to the content of the pages you visit.</p>
+
+    <h2>This website</h2>
+    <ul>
+      <li>No cookies, no analytics, no tracking pixels, no advertising.</li>
+      <li>No fonts, scripts, images or styles are loaded from other sites. Every file comes from this site, and a content security policy enforces that.</li>
+      <li>The site is static files served by Cloudflare. Like any web host, Cloudflare processes technical request data such as IP addresses to deliver pages; this project does not use it to identify visitors.</li>
+      <li>Links to GitHub and the Chrome Web Store lead to those sites, which have their own policies.</li>
+    </ul>
+
+    <h2>Things outside this project's control</h2>
+    <p>The tab you stream is still an ordinary web page: the site you are listening to sees you as it always does. Your Sonos speakers keep working with Sonos as usual. Stream to Sonos adds no data sharing to either.</p>
+
+    <h2>License</h2>
+    <p>Stream to Sonos is released under the MIT license, copyright M-Tjalf-K (upstream). The license text is included in the <a href="/download">companion package</a> and in the <a href="{{projectRepo}}" rel="noopener">source repository</a>. FFmpeg and LAME are not distributed with the macOS package; your installed copies keep their own licenses.</p>
+    <p>You can verify every claim on this page by reading the <a href="{{projectRepo}}" rel="noopener">source on GitHub</a>. <a href="/how-it-works#security">How it works</a> describes the security boundary.</p>
+  </div>
+</section>

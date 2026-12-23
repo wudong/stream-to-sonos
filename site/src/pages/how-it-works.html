@@ -1,0 +1,175 @@
+---
+title: How Stream to Sonos works
+description: The full path from a Chrome tab to a Sonos speaker: tab capture, the local helper, FFmpeg MP3 encoding and a stream your speaker fetches over the LAN. Requirements, setup and limits.
+---
+<section class="page-head">
+  <div class="wrap narrow">
+    <p class="eyebrow">How it works</p>
+    <h1>From a Chrome tab to your speaker, without leaving your network</h1>
+    <p class="lede">Stream to Sonos has two parts: a Chrome extension that captures a tab's audio, and a small helper program on your computer that encodes it and hands it to your Sonos speakers. This page follows the audio from one end to the other.</p>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap flow-layout">
+    <figure class="diagram">
+      <svg viewBox="0 0 400 784" role="img" aria-labelledby="arch-title arch-desc">
+        <title id="arch-title">Architecture of Stream to Sonos</title>
+        <desc id="arch-desc">On your computer: the Chrome tab's audio is captured by the extension, passed to the local helper, encoded to MP3 by FFmpeg and served as a local HTTP stream. Over the home network, the Sonos speaker fetches that stream, and the helper sends the speaker control commands over UPnP.</desc>
+        <defs>
+          <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0l10 5-10 5z" class="dg-arrowhead"/></marker>
+        </defs>
+        <rect x="8" y="8" width="384" height="540" rx="18" class="dg-zone"/>
+        <text x="28" y="38" class="dg-zone-label">YOUR COMPUTER</text>
+
+        <rect x="40" y="56" width="264" height="64" rx="12" class="dg-box"/>
+        <text x="60" y="84" class="dg-name">Chrome tab</text>
+        <text x="60" y="104" class="dg-note">The audio you are playing</text>
+        <path d="M172 120v34" class="dg-line" marker-end="url(#arrow)"/>
+        <text x="184" y="142" class="dg-edge">tabCapture</text>
+
+        <rect x="40" y="158" width="264" height="64" rx="12" class="dg-box"/>
+        <text x="60" y="186" class="dg-name">Extension</text>
+        <text x="60" y="206" class="dg-note">Offscreen page reads raw audio</text>
+        <path d="M172 222v34" class="dg-line" marker-end="url(#arrow)"/>
+        <text x="184" y="244" class="dg-edge">Native Messaging + localhost</text>
+
+        <rect x="40" y="260" width="264" height="64" rx="12" class="dg-box dg-box-accent"/>
+        <text x="60" y="288" class="dg-name">Local helper</text>
+        <text x="60" y="308" class="dg-note">Python, standard library only</text>
+        <path d="M172 324v34" class="dg-line" marker-end="url(#arrow)"/>
+        <text x="184" y="346" class="dg-edge">raw PCM audio</text>
+
+        <rect x="40" y="362" width="264" height="64" rx="12" class="dg-box"/>
+        <text x="60" y="390" class="dg-name">FFmpeg</text>
+        <text x="60" y="410" class="dg-note">Encodes MP3, 192 kbit/s stereo</text>
+        <path d="M172 426v34" class="dg-line" marker-end="url(#arrow)"/>
+
+        <rect x="40" y="464" width="264" height="64" rx="12" class="dg-box"/>
+        <text x="60" y="492" class="dg-name">Local HTTP stream</text>
+        <text x="60" y="512" class="dg-note">Served on your LAN address</text>
+
+        <text x="200" y="574" text-anchor="middle" class="dg-zone-label">YOUR HOME NETWORK</text>
+        <path d="M100 692V532" class="dg-line" marker-end="url(#arrow)"/>
+        <text x="112" y="598" class="dg-edge">Speaker fetches</text>
+        <text x="112" y="615" class="dg-edge">the MP3 stream</text>
+        <path d="M304 292h44v432h-40" class="dg-line dg-line-control" marker-end="url(#arrow)"/>
+        <text x="338" y="650" text-anchor="end" class="dg-edge">UPnP control: discover,</text>
+        <text x="338" y="667" text-anchor="end" class="dg-edge">play, volume, groups</text>
+
+        <rect x="40" y="696" width="264" height="72" rx="12" class="dg-box dg-box-speaker"/>
+        <text x="60" y="726" class="dg-name">Sonos room or group</text>
+        <text x="60" y="746" class="dg-note">Plays it like an internet radio stream</text>
+      </svg>
+      <figcaption>Solid arrows carry audio. The dashed line carries control commands. Nothing in the picture is on the internet.</figcaption>
+    </figure>
+
+    <div class="flow-text">
+      <h2>The audio path, step by step</h2>
+      <ol class="flow-steps">
+        <li>
+          <h3>You press Play on Sonos</h3>
+          <p>The extension asks Chrome for the audio of the current tab through the <code>tabCapture</code> API. Chrome grants this because you clicked the extension on that tab; the extension holds no permission to read your tabs in general.</p>
+        </li>
+        <li>
+          <h3>An offscreen page reads the audio</h3>
+          <p>Extension background code cannot process audio, so the extension opens an invisible offscreen document. It reads the tab's sound as raw 48 kHz stereo samples.</p>
+        </li>
+        <li>
+          <h3>The extension starts the helper</h3>
+          <p>Through Chrome's Native Messaging, the extension launches the helper program installed on your computer and exchanges short commands with it: find devices, start, stop, set volume. The helper replies with a one-time address on <code>127.0.0.1</code> and a session token, and the extension uploads the raw audio there. Only your extension, presenting that token, is accepted.</p>
+        </li>
+        <li>
+          <h3>FFmpeg encodes MP3</h3>
+          <p>The helper pipes the raw audio into FFmpeg, which encodes a 192 kbit/s stereo MP3 stream as the audio arrives.</p>
+        </li>
+        <li>
+          <h3>The helper serves the stream on your LAN</h3>
+          <p>The helper opens a small HTTP server on your computer's local network address, on a random port, with an unguessable stream address. It hands the stream only to the Sonos speaker you selected.</p>
+        </li>
+        <li>
+          <h3>The speaker fetches and plays it</h3>
+          <p>The helper tells the selected room, or the coordinator of the selected group, to play that address, the same way a speaker plays an internet radio station. The speaker connects to your computer and plays what it receives. Grouped rooms follow their coordinator.</p>
+        </li>
+      </ol>
+      <h3>Discovery, volume and groups</h3>
+      <p>Speakers are found with SSDP, the standard discovery broadcast on a local network, and controlled over UPnP: SOAP requests to port 1400 on the speaker. That is how the popup lists rooms and groups, changes the volume, and forms or dissolves groups. All of it is addressed to private addresses on your network.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band alt" id="why-a-helper">
+  <div class="wrap narrow prose">
+    <h2>Why Chrome needs a local helper</h2>
+    <p>It would be simpler if the extension did everything. It cannot, because Chrome deliberately keeps extensions inside a sandbox:</p>
+    <ul>
+      <li><strong>An extension cannot discover speakers.</strong> Discovery uses multicast UDP (SSDP). Extensions cannot open UDP sockets.</li>
+      <li><strong>An extension cannot serve a stream.</strong> A Sonos speaker plays audio by fetching it from an address. Something has to listen for that connection, and extensions cannot accept incoming connections.</li>
+      <li><strong>An extension cannot encode and relay continuously on its own.</strong> The helper runs FFmpeg and keeps the stream alive while the popup is closed.</li>
+    </ul>
+    <p>Chrome's supported way out of the sandbox is <strong>Native Messaging</strong>: an extension may start one specific program on your computer and exchange messages with it. Chrome refuses to start anything unless a small manifest file on your computer names the program and lists exactly which extension may use it. A web page or an extension cannot create that file; only something you run outside the browser can. That is why there is an installer, and why a Chrome Web Store listing alone could never be enough for a local design like this.</p>
+    <p>Tools that work as an extension only have to solve the same three problems another way, typically with a service on the internet that the speaker can reach. That is a reasonable trade, and it is the main difference described on the <a href="/compare">comparison page</a>.</p>
+  </div>
+</section>
+
+<section class="band" id="security">
+  <div class="wrap narrow prose">
+    <h2>Privacy and security boundary</h2>
+    <ul>
+      <li><strong>What the helper can reach.</strong> It talks to Chrome over Native Messaging, to the extension on <code>127.0.0.1</code>, and to private IPv4 addresses on your network for discovery and Sonos control. It makes no connection to the internet.</li>
+      <li><strong>Who can start it.</strong> The Native Messaging manifest allows one extension ID. Chrome will not start the helper for any other extension or for a web page.</li>
+      <li><strong>Who can send it audio.</strong> Uploads must come from <code>127.0.0.1</code>, carry the extension's origin and present the session token issued for that stream.</li>
+      <li><strong>Who can hear the stream.</strong> The stream address is random for each session and the helper serves it only to the selected Sonos coordinator. It is plain HTTP on your LAN, as Sonos expects for this kind of source, so treat it as you would any audio on a network you share.</li>
+      <li><strong>What it runs as.</strong> The installer needs no administrator rights. Everything lives in your user account and the uninstaller removes it.</li>
+      <li><strong>What is stored.</strong> The addresses of speakers it has found, kept in the helper's folder, and your last room and volume, kept in Chrome's local extension storage. No audio is recorded.</li>
+    </ul>
+    <p>The <a href="/privacy">privacy page</a> covers this website and the software in one place.</p>
+  </div>
+</section>
+
+<section class="band alt" id="requirements">
+  <div class="wrap narrow prose">
+    <h2>Requirements</h2>
+    <ul>
+      <li>Google Chrome 116 or later. Other Chromium browsers are not registered by the installer.</li>
+      <li>Sonos speakers on the same local network as the computer, with UPnP enabled in the Sonos app.</li>
+      <li>On macOS: Python 3.8 or later and FFmpeg with the LAME MP3 encoder. Homebrew installs both with <code>brew install python ffmpeg</code>.</li>
+      <li>On Windows: the upstream project's installer, which bundles what it needs.</li>
+      <li>A network that lets devices talk to each other. Guest Wi-Fi, client isolation and some VPNs block this.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="band" id="setup">
+  <div class="wrap narrow prose">
+    <h2>Setup, step by step (macOS)</h2>
+    <ol class="numbered">
+      <li>Install the prerequisites in Terminal: <code>brew install python ffmpeg</code>.</li>
+      <li><a href="/download#macos">Download the companion package</a> and unzip it.</li>
+      <li>Run the installer: double-click <strong>Install SonosTabAudio.command</strong>, or run <code>bash scripts/install-mac.sh</code> from the unzipped folder. It copies the helper and the extension to your Library folder and registers the helper for Chrome.</li>
+      <li>Open <code>chrome://extensions</code>, switch on <strong>Developer mode</strong>, click <strong>Load unpacked</strong> and select the installed extension folder the installer printed.</li>
+      <li>Play something in a tab, open the Stream to Sonos popup, choose a room or group and click <strong>Play on Sonos</strong>.</li>
+      <li>If macOS asks whether Google Chrome may find devices on your local network, allow it. If the macOS firewall asks about incoming connections for Python, allow that too: the speaker has to reach your Mac.</li>
+    </ol>
+    <p>The <a href="/download">download page</a> has the same steps with exact paths, the checksum and notes for Windows and Linux.</p>
+  </div>
+</section>
+
+<section class="band alt" id="limitations">
+  <div class="wrap narrow prose">
+    <h2>Limitations worth knowing first</h2>
+    <ul>
+      <li><strong>There is a delay.</strong> Sonos buffers streams, so sound arrives a few seconds late. Video will not be lip-synced.</li>
+      <li><strong>The tab must stay open.</strong> Chrome, the source tab and the computer have to keep running while you listen. You can close the popup.</li>
+      <li><strong>The whole tab is streamed.</strong> That includes advertisements and notification sounds from that tab.</li>
+      <li><strong>One source, one destination.</strong> One tab plays to one room or one existing group at a time.</li>
+      <li><strong>Protected content may not play.</strong> DRM-protected audio is not guaranteed to be capturable.</li>
+      <li><strong>It depends on an unofficial interface.</strong> Local UPnP control is not an officially supported Sonos interface. A firmware update could change it.</li>
+      <li><strong>Chrome only.</strong> The helper is registered for Google Chrome, not Chromium, Brave or Edge.</li>
+    </ul>
+    <div class="cta-row">
+      <a class="button primary" href="/download">Download companion</a>
+      <a class="button" href="/compare">Compare with Cast to Sonos</a>
+    </div>
+  </div>
+</section>

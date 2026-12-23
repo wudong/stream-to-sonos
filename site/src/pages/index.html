@@ -1,0 +1,166 @@
+---
+title: Stream to Sonos: play any Chrome tab on your Sonos speakers
+description: A free, open-source Chrome extension and local helper that plays the audio of any Chrome tab on your Sonos speakers. No account, no cloud relay, no telemetry.
+---
+<section class="hero">
+  <div class="wrap hero-grid">
+    <div class="hero-copy">
+      <p class="eyebrow">Free · Open source · Runs on your network</p>
+      <h1>Play any Chrome tab on your Sonos speakers.</h1>
+      <p class="lede">Stream to Sonos sends the audio of the tab you are listening to (a video, a podcast, a live stream) to a Sonos room or group. The audio travels from your computer straight to the speaker over your own network. There is no account to create and no server in between.</p>
+      <div class="cta-row">
+        <a class="button primary" href="/download">Download companion</a>
+        <a class="button" href="/how-it-works">See how it works</a>
+      </div>
+      <ul class="platform-row" aria-label="Platforms">
+        <li><a href="/download#macos"><strong>macOS</strong> companion package</a></li>
+        <li><a href="/download#windows"><strong>Windows</strong> upstream installer</a></li>
+        <li><a href="/download#linux"><strong>Linux</strong> not available yet</a></li>
+      </ul>
+    </div>
+    <div class="hero-art">
+      <svg viewBox="0 0 560 400" role="img" aria-labelledby="hero-art-title hero-art-desc">
+        <title id="hero-art-title">A browser tab playing on two Sonos speakers</title>
+        <desc id="hero-art-desc">Illustration: audio from a Chrome tab on a computer travels over the home network to speakers in the living room and the kitchen.</desc>
+        <rect x="16" y="56" width="312" height="216" rx="14" class="art-surface art-outline"/>
+        <path d="M16 70a14 14 0 0 1 14-14h284a14 14 0 0 1 14 14v22H16z" class="art-bar"/>
+        <circle cx="36" cy="74" r="4.5" class="art-dot"/><circle cx="52" cy="74" r="4.5" class="art-dot"/><circle cx="68" cy="74" r="4.5" class="art-dot"/>
+        <rect x="92" y="64" width="128" height="28" rx="8" class="art-surface"/>
+        <circle cx="108" cy="78" r="5" class="art-accent"/>
+        <rect x="120" y="74" width="72" height="8" rx="4" class="art-line"/>
+        <circle cx="76" cy="168" r="30" class="art-accent"/>
+        <path d="M67 153v30l26-15z" class="art-on-accent"/>
+        <g class="art-accent">
+          <rect x="128" y="158" width="8" height="20" rx="4"/><rect x="144" y="142" width="8" height="52" rx="4"/><rect x="160" y="150" width="8" height="36" rx="4"/><rect x="176" y="132" width="8" height="72" rx="4"/><rect x="192" y="148" width="8" height="40" rx="4"/><rect x="208" y="156" width="8" height="24" rx="4"/><rect x="224" y="140" width="8" height="56" rx="4"/><rect x="240" y="152" width="8" height="32" rx="4"/><rect x="256" y="160" width="8" height="16" rx="4"/><rect x="272" y="146" width="8" height="44" rx="4"/><rect x="288" y="158" width="8" height="20" rx="4"/>
+        </g>
+        <rect x="44" y="226" width="150" height="8" rx="4" class="art-line"/>
+        <rect x="44" y="244" width="96" height="8" rx="4" class="art-line"/>
+        <rect x="120" y="272" width="104" height="14" class="art-bar"/>
+        <rect x="84" y="286" width="176" height="10" rx="5" class="art-bar"/>
+        <path d="M328 140C372 140 372 112 420 112" fill="none" class="art-flow" stroke-width="3" stroke-linecap="round" stroke-dasharray="2 10"/>
+        <path d="M328 190C380 190 380 316 432 316" fill="none" class="art-flow" stroke-width="3" stroke-linecap="round" stroke-dasharray="2 10"/>
+        <rect x="420" y="32" width="112" height="170" rx="22" class="art-speaker"/>
+        <circle cx="476" cy="86" r="26" class="art-grille"/><circle cx="476" cy="86" r="10" class="art-speaker"/>
+        <circle cx="476" cy="152" r="18" class="art-grille"/><circle cx="476" cy="152" r="7" class="art-speaker"/>
+        <text x="476" y="226" text-anchor="middle" class="art-label">Living Room</text>
+        <rect x="432" y="262" width="88" height="108" rx="20" class="art-speaker"/>
+        <circle cx="476" cy="316" r="24" class="art-grille"/><circle cx="476" cy="316" r="9" class="art-speaker"/>
+        <text x="476" y="392" text-anchor="middle" class="art-label">Kitchen</text>
+        <rect x="52" y="318" width="240" height="40" rx="20" class="art-chip"/>
+        <circle cx="76" cy="338" r="6" class="art-ok"/>
+        <text x="92" y="343" class="art-chip-text">Stays on your home network</text>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <h2 class="section-title">Local by design</h2>
+    <p class="section-lede">Everything happens between your browser, a small helper on your computer and your speakers. That shapes what the tool can promise.</p>
+    <ul class="card-grid three">
+      <li class="card">
+        <h3>No account</h3>
+        <p>You never sign in to Sonos or to anything else. The helper finds your speakers on the network the same way other local controllers do.</p>
+      </li>
+      <li class="card">
+        <h3>No cloud relay</h3>
+        <p>Your audio is encoded on your computer and fetched by the speaker directly over the LAN. It never passes through a server on the internet.</p>
+      </li>
+      <li class="card">
+        <h3>No telemetry</h3>
+        <p>No analytics, no usage reporting, no update pings. The helper only talks to private addresses on your network and to Chrome.</p>
+      </li>
+      <li class="card">
+        <h3>Rooms and groups</h3>
+        <p>Pick a single room or an existing group, form or dissolve groups from the popup, and set the volume without opening the Sonos app.</p>
+      </li>
+      <li class="card">
+        <h3>Remembers your setup</h3>
+        <p>The popup reopens with the room or group you used last and the volume you chose for it, stored only in Chrome's local extension storage.</p>
+      </li>
+      <li class="card">
+        <h3>Readable source</h3>
+        <p>The helper is one Python file that uses only the standard library, plus FFmpeg for MP3 encoding. MIT licensed, so you can <a href="{{projectRepo}}" rel="noopener">read</a> and change all of it.</p>
+      </li>
+    </ul>
+  </div>
+</section>
+
+<section class="band alt">
+  <div class="wrap">
+    <h2 class="section-title">How it works, in short</h2>
+    <ol class="steps">
+      <li>
+        <h3>Chrome captures the tab</h3>
+        <p>When you click <strong>Play on Sonos</strong>, the extension captures the audio of the current tab. Nothing is captured before you click.</p>
+      </li>
+      <li>
+        <h3>A local helper encodes it</h3>
+        <p>A small companion program on your computer turns the audio into an MP3 stream with FFmpeg and serves it on your local network.</p>
+      </li>
+      <li>
+        <h3>Your speaker plays the stream</h3>
+        <p>The helper asks the Sonos room or group to play that stream. The speaker fetches it from your computer directly.</p>
+      </li>
+    </ol>
+    <p class="section-more"><a class="arrow-link" href="/how-it-works">Read the full walkthrough, with a diagram and the security boundary</a></p>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap split">
+    <div>
+      <h2 class="section-title">Why is there a companion app?</h2>
+      <p>A Chrome extension runs in a sandbox. It can capture a tab's audio, but it cannot search the network for speakers, send them control commands, or serve a stream that a speaker could fetch. A small program outside the browser has to do those three jobs, and Chrome only talks to such a program if an installer has registered it on your computer.</p>
+      <p>That is the whole reason for the download: the companion is the piece that makes a local, account-free design possible.</p>
+      <p><a class="arrow-link" href="/how-it-works#why-a-helper">More on why the helper is needed</a></p>
+    </div>
+    <div>
+      <h2 class="section-title">How does it compare?</h2>
+      <p>Cast to Sonos, a Chrome Web Store extension, solves the same problem with a different design: it installs with one click and needs no helper, signs in to your Sonos account, and offers paid tiers with features such as automatic video sync.</p>
+      <p>Stream to Sonos takes more setup and has no video sync. In exchange it is free, works without an account and keeps the audio on your network.</p>
+      <p><a class="arrow-link" href="/compare">See the side-by-side comparison</a></p>
+    </div>
+  </div>
+</section>
+
+<section class="band alt">
+  <div class="wrap narrow">
+    <h2 class="section-title">Common questions</h2>
+    <div class="faq">
+      <details>
+        <summary>What do I need?</summary>
+        <p>Google Chrome 116 or later, a computer on the same network as your Sonos speakers, and the companion helper. On macOS the helper needs Python 3.8 or later and FFmpeg, both installed with Homebrew. The <a href="/download">download page</a> lists the steps for each platform.</p>
+      </details>
+      <details>
+        <summary>Is the sound in sync with video?</summary>
+        <p>Not reliably. Sonos buffers a stream before playing it, so the speaker runs a few seconds behind the picture. It suits music, podcasts, radio and talks. For films, expect a delay.</p>
+      </details>
+      <details>
+        <summary>Is the extension in the Chrome Web Store?</summary>
+        <p>No. The extension is not published there. It ships inside the companion package and you load it in Chrome yourself, which takes about a minute.</p>
+      </details>
+      <details>
+        <summary>Does it work with Safari, Firefox, Brave or Edge?</summary>
+        <p>No. The installer registers the helper for Google Chrome only.</p>
+      </details>
+      <details>
+        <summary>What does it cost?</summary>
+        <p>Nothing. There are no tiers, trials or in-app purchases. The source is published under the MIT license.</p>
+      </details>
+    </div>
+  </div>
+</section>
+
+<section class="band cta-band">
+  <div class="wrap narrow center">
+    <h2 class="section-title">Set it up in a few minutes</h2>
+    <p class="section-lede">Download the companion, run the installer, load the extension in Chrome, and press play.</p>
+    <div class="cta-row center">
+      <a class="button primary" href="/download">Download companion</a>
+      <a class="button" href="/how-it-works#setup">Read the setup steps</a>
+    </div>
+    <p class="muted small">MIT licensed. <a href="{{projectRepo}}" rel="noopener">Source on GitHub</a>. Based on the open-source <a href="{{upstreamRepo}}" rel="noopener">stream-free-to-sonos</a> project by M-Tjalf-K.</p>
+  </div>
+</section>

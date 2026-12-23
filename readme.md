@@ -6,6 +6,23 @@ This is an unofficial, community-style macOS port of [M-Tjalf-K/stream-free-to-s
 
 <img src="docs/images/stream-to-sonos.png" width="384" alt="Stream to Sonos with the Living Room and Kitchen group selected at 38% volume">
 
+Website with downloads, a walkthrough and a comparison: <https://stream-to-sonos-site.wudongliu.workers.dev> (source in [`site/`](site/)). Source: <https://github.com/wudong/stream-to-sonos>.
+
+## Repository layout
+
+Everything lives in this one repository.
+
+| Path | Contents |
+| --- | --- |
+| [`extension/`](extension/) | The Chrome extension (Manifest V3), loaded unpacked |
+| [`helper/host.py`](helper/host.py) | The local Native Messaging helper (Python standard library, runs FFmpeg) |
+| [`scripts/`](scripts/) | macOS installer and uninstaller |
+| [`tests/`](tests/) | Helper and extension tests |
+| [`site/`](site/) | The public static website and the packaged macOS download ([site/README.md](site/README.md)) |
+| [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) | Builds, tests and deploys the site to Cloudflare |
+| [`deployment.md`](deployment.md) | Deployment runbook for the site |
+| [`UPSTREAM.md`](UPSTREAM.md), [`LICENSE`](LICENSE) | Upstream attribution and the MIT license |
+
 ## Requirements
 
 - macOS (developed on Apple Silicon) with Google Chrome 116 or later
@@ -83,6 +100,14 @@ It removes only `~/Library/Application Support/SonosTabAudio` and the `de.local.
 python3 -m unittest discover -s tests -v
 node --test tests/test_extension.cjs
 ```
+
+The website has its own build and tests (Node 20 or later, no dependencies):
+
+```sh
+cd site && npm test
+```
+
+See [site/README.md](site/README.md) for the site and [deployment.md](deployment.md) for how it is published.
 
 Changes relative to upstream include the extension UI, playback state and local preferences, tests, macOS scripts, and cross-platform FFmpeg lookup and network-interface enumeration in `helper/host.py`.
 

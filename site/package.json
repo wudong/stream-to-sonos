@@ -10,7 +10,7 @@
   },
   "scripts": {
     "build": "node scripts/build.mjs",
-    "test": "node scripts/build.mjs && node --test tests/",
+    "test": "node scripts/build.mjs && node --test tests/site.test.mjs",
     "serve": "node scripts/serve.mjs",
     "package-downloads": "bash scripts/package-downloads.sh"
   }

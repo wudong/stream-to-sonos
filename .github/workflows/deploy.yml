@@ -1,0 +1,279 @@
+name: Build and Deploy Site
+
+# Builds the static website in site/ and publishes it to the Cloudflare
+# Worker `stream-to-sonos-site` (Workers Static Assets, no Worker script).
+# Runbook: deployment.md.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'site/**'
+      - 'extension/**'
+      - 'helper/**'
+      - 'scripts/install-mac.sh'
+      - 'scripts/uninstall-mac.sh'
+      - '.github/workflows/deploy.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'site/**'
+      - 'extension/**'
+      - 'helper/**'
+      - 'scripts/install-mac.sh'
+      - 'scripts/uninstall-mac.sh'
+      - '.github/workflows/deploy.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stream-to-sonos-site-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  PRODUCTION_URL: https://stream-to-sonos-site.wudongliu.workers.dev
+
+jobs:
+  # Packages the companion download from the commit being built, builds and
+  # tests the site, and uploads the deployable artifact. Preview and
+  # production jobs deploy only this validated artifact; they never rebuild.
+  build:
+    runs-on: [self-hosted, Linux, ARM64, everything-tt]
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Materialize tracked files
+        # Self-hosted runner workspaces persist; a previous job's sparse
+        # checkout can leave skip-worktree bits. Restore the full tree.
+        run: |
+          set -euo pipefail
+          git ls-files -z | xargs -0 -r git update-index --no-skip-worktree
+          git checkout-index --all --force
+          test -f site/package.json
+          test -f extension/manifest.json
+          test -f helper/host.py
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Package the companion download from this commit
+        # Rewrites site/public/downloads from HEAD (git archive), so the
+        # published zip and checksum always match the extension and helper in
+        # the commit being deployed, whatever was committed there.
+        run: |
+          set -euo pipefail
+          bash site/scripts/package-downloads.sh
+          cat site/public/downloads/SHA256SUMS.txt
+
+      - name: Build and test the site
+        # No dependencies to install: the build and the tests use Node
+        # built-ins only. GITHUB_SHA is stamped into every page.
+        working-directory: site
+        run: npm test
+
+      - name: Validate site artifact
+        working-directory: site
+        run: |
+          set -euo pipefail
+          for file in index.html how-it-works.html compare.html download.html privacy.html 404.html \
+            _headers build.json downloads/SonosTabAudio-macOS.zip downloads/SHA256SUMS.txt; do
+            test -f "dist/$file" || { echo "dist/$file is missing" >&2; exit 1; }
+          done
+          grep -q "name=\"build-commit\" content=\"$GITHUB_SHA\"" dist/index.html
+          (cd dist/downloads && sha256sum --check SHA256SUMS.txt)
+          if find dist -type l -print -quit | grep -q .; then
+            echo 'Site artifact contains a symlink' >&2
+            exit 1
+          fi
+
+      - name: Upload site artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: site-build-${{ github.run_id }}-${{ github.run_attempt }}
+          path: site/dist
+          if-no-files-found: error
+          retention-days: 7
+
+  # Same-repository PR previews only. Fork PRs never enter this job and
+  # therefore receive no Cloudflare credential. The job uploads the validated
+  # artifact as a preview version of the Worker; it never deploys it.
+  preview-deploy:
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    needs: [build]
+    runs-on: [self-hosted, Linux, ARM64, everything-tt]
+    timeout-minutes: 10
+    outputs:
+      deploy_url: ${{ steps.cloudflare.outputs.deploy_url }}
+
+    steps:
+      - name: Checkout deployment config
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            site/wrangler.jsonc
+            site/scripts/verify-static-site.sh
+          sparse-checkout-cone-mode: false
+
+      - name: Download site artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: site-build-${{ github.run_id }}-${{ github.run_attempt }}
+          # The artifact root is dist itself (single upload path), so it is
+          # unpacked directly into the dist location.
+          path: site/dist
+
+      - name: Validate site artifact
+        run: |
+          set -euo pipefail
+          test -f site/dist/index.html
+          test -f site/dist/404.html
+          test -f site/dist/_headers
+          test -f site/dist/downloads/SonosTabAudio-macOS.zip
+          test -f site/wrangler.jsonc
+          if find site/dist -type l -print -quit | grep -q .; then
+            echo 'Site artifact contains a symlink' >&2
+            exit 1
+          fi
+
+      - name: Set up Node for Wrangler
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Upload PR preview version to Cloudflare
+        id: cloudflare
+        working-directory: site
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "The CLOUDFLARE_API_TOKEN repository secret is not set" >&2; exit 1; }
+          output_file="$(mktemp "${RUNNER_TEMP:-/tmp}/wrangler-output.XXXXXX")"
+          trap 'rm -f "$output_file"' EXIT
+          WRANGLER_OUTPUT_FILE_PATH="$output_file" npx --yes wrangler@4.94.0 versions upload \
+            --preview-alias "pr-$PR_NUMBER" \
+            --message "Preview from GitHub Actions: PR #$PR_NUMBER ($GITHUB_SHA)"
+          deploy_url="$(OUTPUT_FILE="$output_file" node -e '
+            const lines = require("fs").readFileSync(process.env.OUTPUT_FILE, "utf8").split("\n").filter(Boolean);
+            const upload = lines.map((line) => JSON.parse(line)).find((entry) => entry.type === "version-upload");
+            const url = upload && (upload.preview_alias_url || upload.preview_url);
+            if (!url) throw new Error("Wrangler output did not include a preview URL");
+            process.stdout.write(url);
+          ')"
+          case "$deploy_url" in
+            https://*) ;;
+            *) echo "Invalid Cloudflare preview URL: $deploy_url" >&2; exit 1 ;;
+          esac
+          echo "deploy_url=$deploy_url" >> "$GITHUB_OUTPUT"
+
+      - name: Verify preview routing, headers and downloads
+        # A new version takes a short while to reach every edge; retry the
+        # whole suite before failing.
+        env:
+          DEPLOY_URL: ${{ steps.cloudflare.outputs.deploy_url }}
+        run: |
+          for attempt in 1 2 3 4; do
+            bash site/scripts/verify-static-site.sh "$DEPLOY_URL" site/dist && exit 0
+            sleep 20
+          done
+          exit 1
+
+      - name: Summary
+        env:
+          DEPLOY_URL: ${{ steps.cloudflare.outputs.deploy_url }}
+        run: |
+          {
+            echo "### Preview deployed and verified"
+            echo
+            echo "- Preview: $DEPLOY_URL"
+            echo "- Commit: \`$GITHUB_SHA\`"
+            echo "- Download: \`$(cat site/dist/downloads/SHA256SUMS.txt)\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # Production runs only for main: pushes and manual runs. It is never
+  # reachable from pull_request events. It deploys only the validated
+  # artifact built in this run.
+  deploy-production:
+    if: >-
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      github.ref == 'refs/heads/main'
+    needs: [build]
+    runs-on: [self-hosted, Linux, ARM64, everything-tt]
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout deployment config
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            site/wrangler.jsonc
+            site/scripts/verify-static-site.sh
+          sparse-checkout-cone-mode: false
+
+      - name: Download site artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: site-build-${{ github.run_id }}-${{ github.run_attempt }}
+          # The artifact root is dist itself (single upload path), so it is
+          # unpacked directly into the dist location.
+          path: site/dist
+
+      - name: Validate site artifact
+        run: |
+          set -euo pipefail
+          test -f site/dist/index.html
+          test -f site/dist/404.html
+          test -f site/dist/_headers
+          test -f site/dist/downloads/SonosTabAudio-macOS.zip
+          test -f site/wrangler.jsonc
+          grep -q "name=\"build-commit\" content=\"$GITHUB_SHA\"" site/dist/index.html
+          if find site/dist -type l -print -quit | grep -q .; then
+            echo 'Site artifact contains a symlink' >&2
+            exit 1
+          fi
+
+      - name: Set up Node for Wrangler
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      # The credential is the CLOUDFLARE_API_TOKEN repository secret. To move
+      # it to Secret Manager later, load it in a step before this one and
+      # change only the env line below (see deployment.md).
+      - name: Deploy production site to Cloudflare
+        working-directory: site
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "The CLOUDFLARE_API_TOKEN repository secret is not set" >&2; exit 1; }
+          npx --yes wrangler@4.94.0 deploy \
+            --message "Production deploy from GitHub Actions: $GITHUB_SHA"
+
+      - name: Verify production routing, headers and downloads
+        # A new version takes a short while to reach every edge; retry the
+        # whole suite before failing.
+        run: |
+          for attempt in 1 2 3 4; do
+            bash site/scripts/verify-static-site.sh "$PRODUCTION_URL" site/dist && exit 0
+            sleep 20
+          done
+          exit 1
+
+      - name: Summary
+        run: |
+          {
+            echo "### Production deployed and verified"
+            echo
+            echo "- Site: $PRODUCTION_URL"
+            echo "- Commit: \`$GITHUB_SHA\`"
+            echo "- Download: \`$(cat site/dist/downloads/SHA256SUMS.txt)\`"
+          } >> "$GITHUB_STEP_SUMMARY"
