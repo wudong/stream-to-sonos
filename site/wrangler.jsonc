@@ -19,5 +19,6 @@
   "workers_dev": true,
   "preview_urls": true
   // Security and caching headers: public/_headers (copied into dist).
-  // No custom domain or route is configured yet; see deployment.md.
+  // Canonical custom domain: stream-to-sonos.graceliu.uk, attached as a
+  // Workers Custom Domain outside Wrangler routes (see deployment.md).
 }

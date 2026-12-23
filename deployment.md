@@ -9,7 +9,7 @@ site serves.
 ```text
 Browser
   |
-  +-- https://stream-to-sonos-site.wudongliu.workers.dev
+  +-- https://stream-to-sonos.graceliu.uk
         Cloudflare Workers Static Assets (Worker stream-to-sonos-site)
           no Worker script; every request is a file lookup in site/dist
             /                    landing page
@@ -22,9 +22,9 @@ Browser
 | --- | --- |
 | Worker | `stream-to-sonos-site` (static assets only) |
 | Cloudflare account | `022851f48e93f1396ab4fc81a16fb68e` |
-| Production URL | `https://stream-to-sonos-site.wudongliu.workers.dev` |
+| Production URL | `https://stream-to-sonos.graceliu.uk` (custom domain; `https://stream-to-sonos-site.wudongliu.workers.dev` remains as fallback) |
 | PR preview URL | `https://pr-<number>-stream-to-sonos-site.wudongliu.workers.dev` |
-| Custom domain | none yet (see [Custom domain](#custom-domain)) |
+| Custom domain | `stream-to-sonos.graceliu.uk` (Workers Custom Domain, attached outside Wrangler routes; see [Custom domain](#custom-domain)) |
 | Workflow | [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) |
 | Runner | GitHub-hosted `ubuntu-latest` (public repo; no org self-hosted runner is accessible from the personal `wudong` namespace) |
 
@@ -75,7 +75,7 @@ These steps need the repository owner; nothing in this repository can do them.
 2. **Secret.** Add the repository secret `CLOUDFLARE_API_TOKEN` (Settings >
    Secrets and variables > Actions). The token needs only **Account > Workers
    Scripts > Edit** on account `022851f48e93f1396ab4fc81a16fb68e`. No zone or
-   DNS permission is needed while the site is on `workers.dev`.
+   DNS permission is not needed for ordinary deploys; the custom domain and its DNS record are already attached.
 3. **First production deploy before any preview.** `wrangler versions upload`
    needs an existing Worker. The first run must be a push to `main` or a
    manual run, which creates `stream-to-sonos-site` with `wrangler deploy`.
@@ -102,7 +102,7 @@ bash site/scripts/package-downloads.sh     # optional: refresh the zip from HEAD
 cd site
 BUILD_COMMIT="$(git rev-parse HEAD)" npm test
 CLOUDFLARE_API_TOKEN=<token> npx --yes wrangler@4.94.0 deploy --message "<why>"
-bash scripts/verify-static-site.sh https://stream-to-sonos-site.wudongliu.workers.dev dist
+bash scripts/verify-static-site.sh https://stream-to-sonos.graceliu.uk dist
 ```
 
 `BUILD_COMMIT` (or `GITHUB_SHA`) sets the stamped commit; without it the build
@@ -149,11 +149,24 @@ code-signed or notarized, and the site says so.
 
 ## Custom domain
 
-None is configured, and `wrangler.jsonc` has no routes. The site is served
-only on `workers.dev`. To add a domain later, attach a Workers Custom Domain
-to `stream-to-sonos-site` (dashboard, or the infrastructure repository that
-owns the zone), keep routes out of `wrangler.jsonc` if that repository manages
-them, give the token the permissions that route needs only if Wrangler is to
-manage it, and change `PRODUCTION_URL` in the workflow. Cloudflare features
-that rewrite HTML on proxied zones (for example email obfuscation) would make
-the verify script's byte comparison fail; leave them off for this hostname.
+Production is served from the Cloudflare Workers Custom Domain
+**`stream-to-sonos.graceliu.uk`** in zone `graceliu.uk` (zone ID
+`fb105ea4728a3f544d69cfb0d90d8f51`), attached to Worker
+`stream-to-sonos-site`. Cloudflare created the proxied `AAAA 100::` record and
+TLS certificate for that custom domain. `workers.dev` remains enabled as a
+fallback and for PR previews.
+
+The custom domain is managed outside Wrangler routes (kept out of
+`site/wrangler.jsonc` so a deploy does not claim or detach it). It was attached
+via the Cloudflare API:
+
+```text
+PUT /accounts/022851f48e93f1396ab4fc81a16fb68e/workers/domains
+{"hostname":"stream-to-sonos.graceliu.uk","service":"stream-to-sonos-site","zone_id":"fb105ea4728a3f544d69cfb0d90d8f51"}
+```
+
+To reattach or move it later, use that API (or the infrastructure repository
+that owns zone `graceliu.uk`), and keep `PRODUCTION_URL` in the workflow in
+step. Cloudflare features that rewrite HTML on proxied zones (for example
+email obfuscation) would make the verify script's byte comparison fail; leave
+them off for this hostname.

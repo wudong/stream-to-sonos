@@ -33,7 +33,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  PRODUCTION_URL: https://stream-to-sonos-site.wudongliu.workers.dev
+  PRODUCTION_URL: https://stream-to-sonos.graceliu.uk
 
 jobs:
   # Packages the companion download from the commit being built, builds and

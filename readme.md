@@ -6,7 +6,7 @@ This is an unofficial, community-style macOS port of [M-Tjalf-K/stream-free-to-s
 
 <img src="docs/images/stream-to-sonos.png" width="384" alt="Stream to Sonos with the Living Room and Kitchen group selected at 38% volume">
 
-Website with downloads, a walkthrough and a comparison: <https://stream-to-sonos-site.wudongliu.workers.dev> (source in [`site/`](site/)). Source: <https://github.com/wudong/stream-to-sonos>.
+Website with downloads, a walkthrough and a comparison: <https://stream-to-sonos.graceliu.uk> (source in [`site/`](site/)). Source: <https://github.com/wudong/stream-to-sonos>.
 
 ## Repository layout
 
