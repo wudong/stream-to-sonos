@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Build the downloadable macOS companion package from a committed revision of
-# the stream-to-sonos-mac repository.
+# this repository.
 #
 #   scripts/package-downloads.sh [source-repo] [git-ref]
 #
-# Defaults: ../stream-to-sonos-mac at HEAD. Only committed files are packaged
+# Defaults: this repository at HEAD. Only committed files are packaged
 # (git archive), so uncommitted work, caches, .git and known-devices.json can
 # never leak in. The zip is deterministic: the same source commit always gives
 # the same bytes and the same SHA-256.
@@ -16,7 +16,7 @@
 set -euo pipefail
 
 site_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
-source_repo="${1:-$site_root/../stream-to-sonos-mac}"
+source_repo="${1:-$site_root/..}"
 ref="${2:-HEAD}"
 out_dir="$site_root/public/downloads"
 zip_name='SonosTabAudio-macOS.zip'
@@ -77,7 +77,7 @@ SH
 cat > "$stage/PACKAGE-INFO.txt" <<TXT
 Stream to Sonos: macOS companion package
 Version:       $version
-Source commit: $commit (stream-to-sonos-mac)
+Source commit: $commit (stream-to-sonos)
 Upstream:      https://github.com/M-Tjalf-K/stream-free-to-sonos (MIT)
 
 Contents
@@ -145,7 +145,7 @@ with open(os.path.join(out_dir, "SHA256SUMS.txt"), "w", encoding="utf-8", newlin
 with open(os.path.join(out_dir, "downloads.json"), "w", encoding="utf-8", newline="\n") as handle:
     json.dump({
         "version": version,
-        "sourceRepository": "stream-to-sonos-mac",
+        "sourceRepository": "stream-to-sonos",
         "sourceCommit": commit,
         "files": [{"name": zip_name, "bytes": os.path.getsize(path), "sha256": digest}],
     }, handle, indent=2)
