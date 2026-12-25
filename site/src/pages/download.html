@@ -1,27 +1,66 @@
 ---
 title: Download Stream to Sonos
-description: Download the Stream to Sonos companion for macOS, with checksum and step-by-step installation. Links to the upstream Windows installer and the status of Linux.
+description: Download the Stream to Sonos helper for macOS, install it for a Chrome Web Store extension with helper-only mode, or use the development unpacked install. Checksum and setup help.
 ---
 <section class="page-head">
   <div class="wrap narrow">
-    <p class="eyebrow">Download</p>
+    <p class="eyebrow">Download &amp; setup</p>
     <h1>Get Stream to Sonos</h1>
-    <p class="lede">You need two pieces: the companion helper for your computer and the Chrome extension. The companion package contains both, because the extension is not in the Chrome Web Store.</p>
-    <ul class="jump-list" aria-label="Platforms">
-      <li><a class="chip" href="#macos">macOS</a></li>
+    <p class="lede">You need two pieces: the Chrome extension and a small local helper on your computer. If you installed the extension from the Chrome Web Store, install only the helper with the helper-only steps below; they do not ask you to load anything unpacked.</p>
+    <ul class="jump-list" aria-label="On this page">
+      <li><a class="chip" href="#store">Chrome Web Store install</a></li>
+      <li><a class="chip" href="#macos">macOS package</a></li>
       <li><a class="chip" href="#windows">Windows</a></li>
       <li><a class="chip" href="#linux">Linux</a></li>
       <li><a class="chip" href="#extension">Chrome extension</a></li>
+      <li><a class="chip" href="#support">Help</a></li>
     </ul>
   </div>
 </section>
 
-<section class="band" id="macos">
+<section class="band" id="store">
   <div class="wrap narrow">
     <div class="platform-head">
-      <h2>macOS</h2>
-      <span class="badge ok">Available</span>
+      <h2>Chrome Web Store install (helper only)</h2>
+      <span class="badge ok">Store users</span>
     </div>
+    <p>If you installed Stream to Sonos from the Chrome Web Store, Chrome installs and updates the extension for you. You only need to install the local helper on your Mac. Keep the extension from the Chrome Web Store; do not add a second unpacked copy.</p>
+    <ol class="numbered">
+      <li>
+        <p><strong>Install Python and FFmpeg</strong> in Terminal. They are not bundled. The simplest way is <a href="https://brew.sh" rel="noopener">Homebrew</a>:</p>
+        <pre><code>brew install python ffmpeg</code></pre>
+      </li>
+      <li>
+        <p><strong>Download and unzip the helper package.</strong> The macOS package contains the helper and scripts; the extension files in it are for development only.</p>
+        <p><a class="button primary" href="/downloads/SonosTabAudio-macOS.zip" download>Download SonosTabAudio-macOS.zip</a></p>
+      </li>
+      <li>
+        <p><strong>Run the helper-only installer</strong> from the unzipped folder. Double-click <strong>Install SonosTabAudio.command</strong> for the development flow, or run this in Terminal for a store install:</p>
+        <pre><code>cd ~/Downloads/SonosTabAudio
+bash scripts/install-mac.sh --store</code></pre>
+        <p>This installs only the helper to <code>~/Library/Application Support/SonosTabAudio/</code> and registers the Native Messaging host for Chrome. It does not copy the extension into your Library folder and does not ask you to load it unpacked. <code>--helper-only</code> is an alias for <code>--store</code>.</p>
+        <p>If the Chrome Web Store assigned an item ID that differs from the manifest-key ID <code>dpdoiohoioboehbhnnkoogibhgiikigd</code>, add the store ID so the helper allows it:</p>
+        <pre><code>bash scripts/install-mac.sh --store --store-extension-id &lt;item-id&gt;</code></pre>
+        <p>No <code>sudo</code> and no administrator password are needed. If macOS says the file cannot be opened because it is from an unidentified developer, either Control-click it and choose <strong>Open</strong>, or run the Terminal command above after approving it in System Settings &gt; Privacy &amp; Security.</p>
+      </li>
+      <li>
+        <p><strong>Allow local network access.</strong> The first time you search for speakers, macOS may ask whether <em>Google Chrome</em> may find devices on your local network. Allow it. If the macOS firewall asks about incoming connections for Python, allow that too: the speaker fetches the audio stream from your Mac.</p>
+      </li>
+      <li>
+        <p><strong>Use the extension.</strong> Open a tab with video or audio, click the Stream to Sonos icon in Chrome, choose a room or group and click <strong>Play on Sonos</strong>.</p>
+      </li>
+    </ol>
+    <p>The full walkthrough, including <a href="/how-it-works#setup">setup steps</a> and <a href="/how-it-works#why-a-helper">why the helper is required</a>, is on the <a href="/how-it-works">How it works</a> page. Troubleshooting is at <a href="#support">Help</a> below.</p>
+  </div>
+</section>
+
+<section class="band alt" id="macos">
+  <div class="wrap narrow">
+    <div class="platform-head">
+      <h2>macOS development install</h2>
+      <span class="badge info">Development / unpacked</span>
+    </div>
+    <p>Use this path only if you want Chrome to load the extension from the companion package with <strong>Load unpacked</strong> for development or testing. Store users should use the <a href="#store">helper-only steps above</a>.</p>
     <div class="download-card">
       <div>
         <p class="download-name">SonosTabAudio-macOS.zip</p>
@@ -51,14 +90,13 @@ description: Download the Stream to Sonos companion for macOS, with checksum and
     <pre><code id="brew-command">brew install python ffmpeg</code></pre>
     <p class="muted small">If you do not have Homebrew, install it first by following the instructions on its website. The Stream to Sonos installer checks both tools and stops with a clear message if one is missing.</p>
 
-    <h3>Install</h3>
+    <h3>Development install (unpacked)</h3>
     <ol class="numbered">
       <li>
         <p><strong>Unzip the download.</strong> Double-click <code>SonosTabAudio-macOS.zip</code> in Finder. You get a folder named <code>SonosTabAudio</code>.</p>
       </li>
       <li>
-        <p><strong>Run the installer.</strong> Double-click <strong>Install SonosTabAudio.command</strong> in that folder. A Terminal window opens and runs the install script.</p>
-        <p>If macOS says the file cannot be opened because it is from an unidentified developer, either Control-click the file and choose <strong>Open</strong>, or open System Settings &gt; Privacy &amp; Security and click <strong>Open Anyway</strong>. Or skip the wrapper and run the script yourself:</p>
+        <p><strong>Run the installer.</strong> Double-click <strong>Install SonosTabAudio.command</strong> in that folder, or run the script yourself. With no flag the script uses the development flow and copies the extension as well as the helper:</p>
         <pre><code>cd ~/Downloads/SonosTabAudio
 bash scripts/install-mac.sh</code></pre>
         <p>No <code>sudo</code> and no administrator password are needed.</p>
@@ -79,25 +117,22 @@ bash scripts/install-mac.sh</code></pre>
     <h3>What the installer does</h3>
     <ul>
       <li>Checks that Python and FFmpeg (with <code>libmp3lame</code>) are present.</li>
-      <li>Copies the helper and the extension to <code>~/Library/Application Support/SonosTabAudio/</code>.</li>
-      <li>Registers the helper with Google Chrome by writing <code>~/Library/Application Support/Google/Chrome/NativeMessagingHosts/de.local.sonos.json</code>.</li>
+      <li>In the default development mode, copies the helper and the extension to <code>~/Library/Application Support/SonosTabAudio/</code>.</li>
+      <li>With <code>--store</code> or <code>--helper-only</code>, copies only the helper and prints no unpacked loading steps.</li>
+      <li>Registers the helper with Google Chrome by writing <code>~/Library/Application Support/Google/Chrome/NativeMessagingHosts/de.local.sonos.json</code> with the allowed extension origins.</li>
       <li>Runs the helper's self-test.</li>
     </ul>
     <p>It installs nothing system-wide, starts nothing at login and does not touch your Chrome profile. To remove everything, delete the extension at <code>chrome://extensions</code>, then double-click <strong>Uninstall SonosTabAudio.command</strong> or run <code>bash scripts/uninstall-mac.sh</code>.</p>
 
-    <h3>Use it</h3>
-    <ol class="numbered">
-      <li><p>Open a tab with audio and start playback.</p></li>
-      <li><p>Click the Stream to Sonos icon and choose a room or group. Speakers are searched for automatically when the list is empty.</p></li>
-      <li><p>Click <strong>Play on Sonos</strong>. You can close the popup; keep the tab open.</p></li>
-      <li><p>Click <strong>Stop streaming</strong> to end it and get the sound back on your computer.</p></li>
-    </ol>
-    <p>The popup remembers the room or group you used last and the volume you set for it, so the next session starts where you left off. Opening the popup never changes a speaker's volume by itself.</p>
-    <p class="muted small">To update, download the new package, run the installer again and click <strong>Reload</strong> for the extension at <code>chrome://extensions</code>.</p>
+    <h3>Updating</h3>
+    <ul>
+      <li><strong>Chrome Web Store extension:</strong> Chrome updates the extension automatically. To update the helper, unzip a new package and run <code>bash scripts/install-mac.sh --store</code> again.</li>
+      <li><strong>Development unpacked extension:</strong> run the default installer again, then click <strong>Reload</strong> for the extension at <code>chrome://extensions</code>. Rerunning is safe and keeps previously discovered device addresses.</li>
+    </ul>
   </div>
 </section>
 
-<section class="band alt" id="windows">
+<section class="band" id="windows">
   <div class="wrap narrow">
     <div class="platform-head">
       <h2>Windows</h2>
@@ -111,7 +146,7 @@ bash scripts/install-mac.sh</code></pre>
   </div>
 </section>
 
-<section class="band" id="linux">
+<section class="band alt" id="linux">
   <div class="wrap narrow">
     <div class="platform-head">
       <h2>Linux</h2>
@@ -128,14 +163,27 @@ bash scripts/install-mac.sh</code></pre>
   </div>
 </section>
 
-<section class="band alt" id="extension">
+<section class="band" id="extension">
   <div class="wrap narrow">
     <div class="platform-head">
       <h2>Chrome extension</h2>
-      <span class="badge wait">Not in the Chrome Web Store</span>
+      <span class="badge info">Chrome Web Store or development</span>
     </div>
-    <p>Stream to Sonos has no Chrome Web Store listing. The extension is included in the companion package and is loaded with Chrome's <strong>Load unpacked</strong> button, as described in the macOS steps above.</p>
-    <p>Two consequences of loading it this way: Chrome does not update it automatically, and Chrome may remind you at startup that a developer-mode extension is active. Both are expected.</p>
-    <p>Even with a store listing, the companion would still be required. A store extension cannot install the helper or register it with Chrome; see <a href="/how-it-works#why-a-helper">why Chrome needs a local helper</a>.</p>
+    <p>Stream to Sonos is designed to be installed from the Chrome Web Store. If you installed it there, use the <a href="#store">helper-only setup</a>; Chrome keeps the extension up to date. The companion package also contains the extension for a development install with <strong>Load unpacked</strong>, described in the <a href="#macos">macOS development section</a>.</p>
+    <p>Either way the companion helper is required. A store extension cannot install the helper or register it with Chrome; see <a href="/how-it-works#why-a-helper">why Chrome needs a local helper</a>.</p>
+  </div>
+</section>
+
+<section class="band alt" id="support">
+  <div class="wrap narrow prose">
+    <h2>Help and support</h2>
+    <p>Most setup problems come from Python or FFmpeg not being found, the macOS local network permission, or a firewall blocking the speaker. Check these first:</p>
+    <ul>
+      <li><strong>Extension says the local helper is missing or not connected:</strong> run the <a href="#store">helper-only installer</a> with <code>--store</code> and confirm Python and FFmpeg are installed. If you see the store extension ID differs from <code>dpdoiohoioboehbhnnkoogibhgiikigd</code>, pass <code>--store-extension-id &lt;item-id&gt;</code>.</li>
+      <li><strong>No rooms found:</strong> allow Google Chrome local network access in System Settings &gt; Privacy &amp; Security &gt; Local Network, make sure UPnP is on in the Sonos app, or use <strong>Add a device manually</strong> in the popup.</li>
+      <li><strong>Usual setup steps:</strong> <a href="/how-it-works#setup">How it works — setup</a> and <a href="/how-it-works#requirements">requirements</a>.</li>
+      <li><strong>Privacy and permissions:</strong> <a href="/privacy">privacy policy</a>.</li>
+      <li><strong>Still stuck or found a bug:</strong> open an issue at <a href="{{projectRepo}}/issues" rel="noopener">github.com/wudong/stream-to-sonos/issues</a>. Include your macOS version, Chrome version and the message shown in the popup; do not post personal or network details.</li>
+    </ul>
   </div>
 </section>

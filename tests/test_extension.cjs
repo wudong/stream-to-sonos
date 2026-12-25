@@ -17,6 +17,8 @@ test('localization covers native errors and keeps diagnostic details intact', ()
   assert.equal(translate('Audio connection interrupted (HTTP 503)', 'de'), 'Audioverbindung unterbrochen (HTTP 503)');
   assert.equal(translate('Sonos lehnt Play ab (HTTP 500). UPnP-Einstellung prüfen. code 701'), 'Sonos rejected Play (HTTP 500). Check the UPnP setting. code 701');
   assert.equal(translate('Unknown OS detail: 123', 'de'), 'Unknown OS detail: 123');
+  assert.equal(translate('help'), 'Setup & help');
+  assert.equal(translate('setupHint', 'de'), 'Lokaler Helfer fehlt? Setup-Anleitung öffnen');
 });
 
 test('worklet batches stereo PCM, clips, duplicates mono and sends silence', () => {
@@ -495,6 +497,36 @@ test('empty discovery supports manual submission and keeps all popup hooks in ma
   await view.$('address').onsubmit({preventDefault() {}});
   assert.deepEqual({...view.sent.at(-1)}, {type:'devices', ip:rooms[0].ip});
   assert.equal(view.$('start').disabled, false);
+});
+
+test('popup links to the website setup guide, prominently when the helper is missing', async () => {
+  const html = fs.readFileSync('extension/popup.html', 'utf8');
+  const manifest = JSON.parse(fs.readFileSync('extension/manifest.json', 'utf8'));
+  assert.equal(manifest.homepage_url, 'https://stream-to-sonos.graceliu.uk/');
+  assert.match(html, /<a id="help"[^>]*href="https:\/\/stream-to-sonos\.graceliu\.uk\/download#store"/);
+  assert.match(html, /<p id="setup-hint"[^>]*hidden/);
+  assert.match(html, /<a id="setup-link"[^>]*href="https:\/\/stream-to-sonos\.graceliu\.uk\/download#store"/);
+  assert.match(html, /data-i18n="help"/);
+  assert.match(html, /data-i18n="setupHint"/);
+
+  let view = popup({devices: rooms});
+  await view.settle();
+  assert.equal(view.$('setup-hint').hidden, true);
+
+  for (const [status, message] of [
+    ['helperMissing', 'Local helper not found. Run the local setup first.'],
+    ['Specified native messaging host not found.', 'Local helper not found. Run the local setup first.'],
+    ['helperDisconnected', 'Connection to the helper closed'],
+  ]) {
+    view = popup({devices: rooms, onSend: () => ({status})});
+    await view.settle();
+    assert.equal(view.$('status').textContent, message);
+    assert.equal(view.$('setup-hint').hidden, false, status);
+  }
+
+  view = popup({devices: rooms, onSend: () => ({status: 'connected'})});
+  await view.settle();
+  assert.equal(view.$('setup-hint').hidden, true);
 });
 
 // --- Remembered rooms: shared by all tabs, kept across worker and Chrome restarts ---

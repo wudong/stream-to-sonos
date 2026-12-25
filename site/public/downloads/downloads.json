@@ -1,12 +1,12 @@
 {
   "version": "0.2.0",
   "sourceRepository": "stream-to-sonos",
-  "sourceCommit": "bee4fc7defceb091cfaffb135b9d21d87b1c486c",
+  "sourceCommit": "6490b5450799e80619c9594d8e47453a5620c812",
   "files": [
     {
       "name": "SonosTabAudio-macOS.zip",
-      "bytes": 37818,
-      "sha256": "95a6cc11893d06f8c6ec176688a92ec978528fb0ac3a6843227bd1e2514dc8fa"
+      "bytes": 47458,
+      "sha256": "d0a994033d734a4e109c4c57ae01459939e5019a8206c1e898db5f195d841794"
     }
   ]
 }

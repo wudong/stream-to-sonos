@@ -1,55 +1,83 @@
 ---
-title: Privacy: Stream to Sonos
-description: Stream to Sonos collects no data. The software works only on your local network, and this website has no analytics, cookies or third-party requests.
+title: Privacy Policy: Stream to Sonos
+description: Stream to Sonos privacy policy. The extension and helper process audio only on your computer and local network. No account, cloud service, analytics or third-party sharing.
 ---
 <section class="page-head">
   <div class="wrap narrow">
-    <p class="eyebrow">Privacy</p>
-    <h1>No data collection</h1>
-    <p class="lede">Stream to Sonos has no account, no server and no telemetry. There is nothing for us to collect, and no one to send it to.</p>
+    <p class="eyebrow">Privacy policy</p>
+    <h1>Your audio and data stay on your devices</h1>
+    <p class="lede">Stream to Sonos is an open-source Chrome extension and local helper for macOS. This policy explains what the software and this website handle, why, and how to remove it.</p>
+    <p class="muted small">Last updated: 25 December 2026</p>
   </div>
 </section>
 
 <section class="band">
   <div class="wrap narrow prose">
-    <h2>The software</h2>
+    <h2>Summary</h2>
+    <p><strong>We do not collect, receive, sell, rent or share your personal data.</strong> The extension and the local helper have no account, no cloud service, no analytics and no telemetry. Audio is processed on your computer and fetched directly by the Sonos speaker you choose over your local network. It is not sent to us or to any third party.</p>
+    <p><strong>Chrome Web Store Limited Use:</strong> The use of information received from Google APIs will adhere to the Chrome Web Store User Data Policy, including the Limited Use requirements.</p>
+
+    <h2>Data the software handles on your computer</h2>
+    <p>The extension and helper handle the following locally to provide their single purpose: streaming the audio of a Chrome tab to a Sonos room or group, and remembering your choices.</p>
     <ul>
-      <li><strong>No account.</strong> You do not sign in to Sonos or to this project.</li>
-      <li><strong>No cloud service.</strong> Audio is encoded on your computer and fetched by your speaker over your local network.</li>
-      <li><strong>No telemetry.</strong> The extension and the helper send no analytics, crash reports or update checks.</li>
-      <li><strong>Local connections only.</strong> The helper talks to Chrome, to the extension on <code>127.0.0.1</code>, and to private IPv4 addresses on your network: SSDP for discovery and Sonos UPnP on port 1400.</li>
-      <li><strong>No third-party code in the helper.</strong> It uses the Python standard library and your installed FFmpeg.</li>
+      <li><strong>Website content.</strong> When you open the popup, the extension reads the title of that tab and checks whether the page contains a video or audio element (a yes/no answer only, and only after you click the extension). The tab title is shown in the popup and kept in memory until playback ends. When you click <strong>Play on Sonos</strong>, Chrome captures the audio of that tab and passes it to the local helper for MP3 encoding. The audio is streamed only to the selected Sonos speaker on your local network. It is never recorded or sent to us.</li>
+      <li><strong>Local network and device information.</strong> The helper discovers Sonos rooms and groups with SSDP and UPnP on your local network. It reads room names, local IP addresses, group membership and volume so the popup can list and control them. This information stays in your helper folder and Chrome&rsquo;s local extension storage.</li>
+      <li><strong>Your preferences.</strong> Your selected room or group, saved volume, language choice and the remembered room list (names, local addresses and volumes) are stored in Chrome&rsquo;s local extension storage on your computer.</li>
+    </ul>
+    <p>We do not collect web history, browsing activity, search history, location, health information, financial or payment information, authentication information, personal communications, form data or personally identifiable information. The extension does not read page content other than the tab title and the media-presence check described above; it has no access to arbitrary websites.</p>
+
+    <h2>How the data is used</h2>
+    <ul>
+      <li>To list your Sonos rooms and groups and show whether the current tab has media.</li>
+      <li>To capture and stream the chosen tab&rsquo;s audio to the Sonos speaker you selected.</li>
+      <li>To set the selected room or group&rsquo;s volume, mute and group membership when you ask.</li>
+      <li>To remember your selected room or group, volume and language between sessions.</li>
+    </ul>
+    <p>Data is used only for these user-facing features. It is not used for advertising, profiling, creditworthiness or any purpose unrelated to the extension&rsquo;s single purpose. No human reads your data, and we do not transfer or sell it to third parties.</p>
+
+    <h2>Sharing and third parties</h2>
+    <ul>
+      <li><strong>No developer servers.</strong> The project has no backend, no analytics service, no crash reporting and no update service. Nothing is transmitted to us.</li>
+      <li><strong>No third-party sharing.</strong> We do not sell, rent, trade or transfer your data to advertisers, data brokers, analytics providers or other third parties.</li>
+      <li><strong>Your own devices.</strong> The extension sends audio to the local helper over <code>127.0.0.1</code> (loopback) and the helper serves the stream and UPnP control requests only on your local network. The Sonos speaker fetches the stream directly from your computer.</li>
+      <li><strong>Local tools.</strong> The helper uses your installed Python and FFmpeg; neither receives data from us, and the helper contains no third-party packages.</li>
+    </ul>
+    <p>Audio uploads from the extension to the helper stay on the same computer and are not subject to the network-encryption requirement, as allowed by Chrome Web Store policy for communication with a native program on the same computer. The stream to the speaker is plain HTTP on your local network because Sonos fetches it that way; treat your local network as you normally would.</p>
+
+    <h2>Chrome extension permissions</h2>
+    <ul>
+      <li><code>activeTab</code> and <code>tabCapture</code>: after you click the extension, read the active tab&rsquo;s title, check for a media player and capture that tab&rsquo;s audio when you press Play on Sonos. No access to other tabs or sites.</li>
+      <li><code>scripting</code>: run a self-contained check in the tab you opened the popup on to see whether it contains a <code>video</code> or <code>audio</code> element. Only a true/false result is returned.</li>
+      <li><code>offscreen</code>: process the captured tab audio in an invisible extension page using the Web Audio API.</li>
+      <li><code>nativeMessaging</code>: start and exchange messages with the user-installed local helper <code>de.local.sonos</code> on your computer.</li>
+      <li><code>storage</code>: save your room or group, volume, language and remembered room list in Chrome&rsquo;s local extension storage.</li>
+      <li>Host permission for <code>http://127.0.0.1/*</code>: upload captured audio and session commands to the local helper on your own computer. No other host permissions are requested.</li>
     </ul>
 
-    <h2>What is stored on your computer</h2>
+    <h2>Storage, retention and deletion</h2>
     <ul>
-      <li>Your last selected room or group, its saved volume, your language choice and the list of rooms found (names, local addresses, volumes), in Chrome's local extension storage.</li>
-      <li>The addresses of Sonos devices the helper has found or you have entered, in the helper's folder.</li>
-      <li>The title of the tab being streamed, in extension memory only, until playback ends.</li>
+      <li><strong>Chrome local extension storage</strong> holds your selected room or group, saved volume, language and remembered rooms. Remove the extension in <code>chrome://extensions</code> to delete this data.</li>
+      <li><strong>The helper folder</strong> (<code>~/Library/Application Support/SonosTabAudio</code> on macOS) holds the helper, its configuration and <code>known-devices.json</code> with addresses of Sonos devices found or entered. Run <code>./scripts/uninstall-mac.sh</code> or double-click <strong>Uninstall SonosTabAudio.command</strong> to remove the helper folder and native-messaging registration, then remove the extension in Chrome.</li>
+      <li><strong>Memory only</strong>: the title of the tab being streamed stays in extension memory until playback ends. Audio is never stored.</li>
     </ul>
-    <p>No audio is recorded or kept. Removing the extension and running the uninstaller deletes all of the above.</p>
-
-    <h2>Extension permissions</h2>
-    <ul>
-      <li><code>activeTab</code> and <code>tabCapture</code>: capture the audio of the tab you start streaming from, after you click.</li>
-      <li><code>offscreen</code>: process that audio in an invisible page.</li>
-      <li><code>nativeMessaging</code>: talk to the local helper.</li>
-      <li><code>scripting</code>: check whether the tab you opened the popup on contains a video or audio player, so the play button is only offered where it can work.</li>
-      <li><code>storage</code>: remember your room, volume, language and the list of rooms found.</li>
-      <li>Host access to <code>http://127.0.0.1/*</code>: hand the audio to the helper on your own machine.</li>
-    </ul>
-    <p>The extension cannot look at pages on its own. When you open its popup, it checks that one tab for a video or audio player and learns only a yes or no; no page content is read, stored or sent anywhere.</p>
+    <p>We hold none of this data on any server, so there is nothing for us to retain or return.</p>
 
     <h2>This website</h2>
     <ul>
-      <li>No cookies, no analytics, no tracking pixels, no advertising.</li>
+      <li>No cookies, no analytics, no tracking pixels and no advertising.</li>
       <li>No fonts, scripts, images or styles are loaded from other sites. Every file comes from this site, and a content security policy enforces that.</li>
-      <li>The site is static files served by Cloudflare. Like any web host, Cloudflare processes technical request data such as IP addresses to deliver pages; this project does not use it to identify visitors.</li>
-      <li>Links to GitHub and the Chrome Web Store lead to those sites, which have their own policies.</li>
+      <li>The site is static files served by Cloudflare. Like any web host, Cloudflare processes technical request data such as IP addresses and request headers to deliver pages; this project does not use it to identify visitors or link it to the extension.</li>
+      <li>Links to GitHub and the Chrome Web Store lead to those sites, which have their own privacy policies.</li>
     </ul>
 
-    <h2>Things outside this project's control</h2>
+    <h2>Things outside this project&rsquo;s control</h2>
     <p>The tab you stream is still an ordinary web page: the site you are listening to sees you as it always does. Your Sonos speakers keep working with Sonos as usual. Stream to Sonos adds no data sharing to either.</p>
+
+    <h2>Changes to this policy</h2>
+    <p>If this policy changes, the updated version will be posted on this page with a new &ldquo;Last updated&rdquo; date. If a change materially affects how the software handles data, it will be described with the relevant extension release and in the Chrome Web Store listing before that release is published.</p>
+
+    <h2>Contact</h2>
+    <p>Questions about this policy or the software can be raised through the public issue tracker at <a href="{{projectRepo}}/issues" rel="noopener">github.com/wudong/stream-to-sonos/issues</a>. Please do not include personal or network details in a public issue.</p>
 
     <h2>License</h2>
     <p>Stream to Sonos is released under the MIT license, copyright M-Tjalf-K (upstream). The license text is included in the <a href="/download">companion package</a> and in the <a href="{{projectRepo}}" rel="noopener">source repository</a>. FFmpeg and LAME are not distributed with the macOS package; your installed copies keep their own licenses.</p>

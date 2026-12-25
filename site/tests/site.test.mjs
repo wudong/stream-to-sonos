@@ -156,7 +156,13 @@ test('the download page shows the real file, size and checksum', () => {
   // Honest status claims.
   assert.match(html.download, /not<\/strong> a signed or notarized Mac app/);
   assert.match(html.download, /no Linux installer|There is no Linux installer/);
-  assert.match(html.download, /has no Chrome Web Store listing/);
+  const storeSection = /<section class="band" id="store">([\s\S]*?)<\/section>/.exec(html.download)?.[1] || '';
+  assert.ok(storeSection.includes('bash scripts/install-mac.sh --store'), 'store helper-only install steps');
+  assert.ok(storeSection.includes('--store-extension-id'), 'store ID fallback documented');
+  assert.ok(storeSection.includes('--helper-only'), 'helper-only alias documented');
+  assert.doesNotMatch(storeSection, /Load unpacked/, 'store setup must not ask for Load unpacked');
+  assert.match(html.download, /id="support"/, 'support section for the dashboard Support URL');
+  assert.ok(html.download.includes('bash scripts/install-mac.sh</code>'), 'development unpacked flow remains');
   assert.doesNotMatch(Object.values(html).join('\n'), /chromewebstore\.google\.com\/detail\/(?!cast-to-sonos\/defbpbmenfaikcnhmamnghdlcmahjaib)/);
 });
 
@@ -191,6 +197,7 @@ test('the companion zip contains exactly the installable files, with executable 
     const manifest = JSON.parse(readFileSync(join(top, 'extension', 'manifest.json'), 'utf8'));
     assert.equal(manifest.version, JSON.parse(read('downloads/downloads.json')).version);
     assert.equal(manifest.manifest_version, 3);
+    assert.equal(manifest.homepage_url, 'https://stream-to-sonos.graceliu.uk/');
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
@@ -217,6 +224,20 @@ test('wrangler.jsonc describes a static-assets Worker for this site', () => {
   assert.equal(wrangler.workers_dev, true);
   assert.equal(wrangler.preview_urls, true);
   assert.ok(!('main' in wrangler) && !('routes' in wrangler) && !('route' in wrangler));
+});
+
+test('the privacy page is a Chrome Web Store-compliant privacy policy', () => {
+  const page = html.privacy;
+  assert.match(page, /Chrome Web Store User Data Policy/);
+  assert.match(page, /including the Limited Use requirements/);
+  assert.match(page, /Last updated: 25 December 2026/);
+  assert.match(page, /Website content/);
+  assert.match(page, /do not collect, receive, sell, rent or share/i);
+  assert.match(page, /how the software handles data/i);
+  assert.ok(attributes(page, 'a', 'href').includes('https://github.com/wudong/stream-to-sonos/issues'), 'contact link');
+  for (const permission of ['activeTab', 'tabCapture', 'scripting', 'offscreen', 'nativeMessaging', 'storage', '127.0.0.1']) {
+    assert.ok(page.includes(permission), `privacy policy explains ${permission}`);
+  }
 });
 
 test('the preview server serves clean URLs, headers, downloads and a real 404', async () => {

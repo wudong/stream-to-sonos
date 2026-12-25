@@ -32,6 +32,7 @@ function showStatus(message) {
   const tone = busy ? "busy" : normal ? "ok" : key === "noDevices" ? "empty" : "error";
   $("status").dataset.tone = tone;
   if ($("status").textContent !== t(message)) $("status").textContent = t(message);
+  $("setup-hint").hidden = !["helperMissing", "helperDisconnected", "nativeExited", "helperTimeout"].includes(key);
   updateDestination();
 }
 function updateDestination() {

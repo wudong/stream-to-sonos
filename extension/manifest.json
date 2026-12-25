@@ -9,6 +9,7 @@
     "128": "icons/128.png"
   },
   "description": "Stream tab audio locally to Sonos. No account or cloud. English and German interface.",
+  "homepage_url": "https://stream-to-sonos.graceliu.uk/",
   "minimum_chrome_version": "116",
   "permissions": [
     "activeTab",
