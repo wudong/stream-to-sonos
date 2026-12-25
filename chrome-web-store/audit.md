@@ -33,7 +33,7 @@ submitting.
 | `host_permissions` | `http://127.0.0.1/*` | Loopback only. Used by `offscreen.js` to upload captured audio to the local helper's transient HTTP server with a per-session token. No `<all_urls>`, no broad site access. Pass with justification. |
 | `background` | `service_worker: worker.js` | MV3-compatible service worker. Pass. |
 | `action` | popup `popup.html`, default icon/title | Standard action popup. Pass. |
-| `key` | Public key present; derives extension ID `dpdoiohoioboehbhnnkoogibhgiikigd` | Keeps the unpacked/helper origin aligned with the store ID. **Verify the Chrome Web Store item ID after upload matches this ID**; the native-messaging host allowlist in `scripts/install-mac.sh` hard-codes it. |
+| `key` | Public key present; derives extension ID `dpdoiohoioboehbhnnkoogibhgiikigd` | Keeps the unpacked/helper origin aligned with the store ID. Verify the Chrome Web Store item ID after upload; `scripts/install-mac.sh --store-extension-id <id>` adds a different dashboard item ID to both the native-host allowlist and helper config while keeping the manifest-key development ID. |
 | Content scripts / web accessible resources / externally connectable / update_url | Absent | No page injection on ordinary browsing, no externally reachable messaging, no self-update. Good. |
 | Inline scripts/styles or remote assets | None | `popup.html` and `offscreen.html` load only packaged scripts; SVGs are local. Pass. |
 
@@ -117,23 +117,27 @@ warning; the loopback host permission may show a localhost warning).
 What users must install today (macOS only):
 
 1. Python 3.8+ and FFmpeg with `libmp3lame` (e.g. `brew install python ffmpeg`).
-2. The companion package from the site; `scripts/install-mac.sh` copies
-   `helper/host.py` and an extension copy to
-   `~/Library/Application Support/SonosTabAudio/`, creates a launcher and writes
+2. The companion package from the site. For a store-installed extension, run
+   `scripts/install-mac.sh --store` (alias `--helper-only`): it installs only
+   `helper/host.py` to `~/Library/Application Support/SonosTabAudio/`, creates
+   the launcher, writes `config.json` with an `origins` list, writes
    `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/de.local.sonos.json`
-   with `allowed_origins` set to the extension ID.
-3. Chrome 116+. Today the installer then tells users to **Load unpacked**. For
-   Chrome Web Store users the extension comes from the store, so that step is
-   wrong and confusing; running the installer's copy of the extension may
-   duplicate/conflict with the store-installed copy. **Before launching, update
-   the installer to support a helper-only/store mode and update the site/README
-   instructions accordingly.** (Not changed in this PR; tracked in README.)
+   with `allowed_origins` matching that list, and prints no **Load unpacked**
+   step. Default/`--unpacked` remains the development flow: it also copies the
+   extension and prints the **Load unpacked** steps.
+3. `--store-extension-id <32-letter id>` adds the Chrome Web Store item ID to
+   `allowed_origins` and `config.json` when it differs from the manifest-key ID;
+   the helper accepts either origin and validates uploads against the calling
+   origin. Chrome 116+.
+4. The remaining store-flow task is documentation/site copy: after publication,
+   update the download/how-it-works/README user steps to use `--store` and point
+   at the store listing; do not change those "not in store" claims before launch.
 
 Policy effects:
 
 - Native Messaging is allowed; the host manifest is user-written, restricted to
-  this extension's origin, and started by Chrome on demand. No login/autostart
-  service is installed.
+  this extension's origins (manifest-key ID and, if different, the store ID),
+  and started by Chrome on demand. No login/autostart service is installed.
 - The helper makes no internet requests. It talks to Chrome over stdio, to the
   extension on loopback, and to private IPv4 LAN addresses (SSDP/UPnP and the
   MP3 stream for the chosen speaker). Local extension↔native communication does
@@ -177,16 +181,18 @@ Policy effects:
    credentials with this worker.
 2. **Merge this PR first** so the updated privacy policy is live and verified on
    production (the dashboard submission should not point at an unmerged preview).
-3. **Store install flow mismatch:** update the macOS installer/site copy for
-   store-installed users (helper-only mode) before or at publication; otherwise
-   users are told to Load unpacked a duplicate extension. This is the main
-   unfinished product task.
-4. **Reviewer hardware dependency:** no Sonos speaker or test mode is available to
+3. **Reviewer hardware dependency:** no Sonos speaker or test mode is available to
    a reviewer by default. Strongly consider adding a short demo video link or a
    documented test setup; otherwise acceptance is at reviewer discretion.
+4. **Store install flow:** fixed in this PR — helper-only `--store` mode skips
+   the extension copy and prints no **Load unpacked** step, while default/
+   `--unpacked` keeps development. Remaining post-publish task: update site
+   pages/README user steps to use `--store` once the listing is public.
 5. **Verify the CWS item ID** matches `dpdoiohoioboehbhnnkoogibhgiikigd` after
-   upload. If it differs, stop and correct the key/installer allowlist before
-   testing or publishing.
+   upload. If it differs, either pass `--store-extension-id <dashboard-id>` for
+   local/reviewer testing (both origins are allowed) or align the manifest `key`
+   with the dashboard public key, update `EXPECTED_ID`, bump the version and
+   upload a new package; see `chrome-web-store/README.md`.
 6. **Version/package:** rebuild the ZIP from the merged commit with
    `scripts/package-extension.sh`; bump `manifest.version` if any extension file
    changes after this audit.

@@ -53,21 +53,52 @@ bytes and SHA-256). It does not upload anything.
    manually; without a Sonos speaker they cannot verify playback. This is the
    main review risk (see `audit.md`). The listing and test instructions disclose
    it; consider adding a demo video link before submitting.
-4. **Store install flow mismatch:** `scripts/install-mac.sh` currently copies the
-   extension and tells users to **Load unpacked**, which is wrong for a
-   store-installed extension and may conflict with it. Add a helper-only/store
-   mode and update the site/README instructions before or at publication. Not
-   changed in this PR.
-5. **Verify the item ID after upload:** the manifest `key` yields extension ID
-   `dpdoiohoioboehbhnnkoogibhgiikigd`, which is hard-coded in the native host
-   allowlist. If the dashboard assigns a different item ID, stop and fix the
-   key/installer before testing/publishing.
+4. **Installer store mode (fixed in this PR):** `scripts/install-mac.sh --store`
+   (alias `--helper-only`) installs only the helper, copies no extension files
+   and prints no **Load unpacked** steps. Default/`--unpacked` remains the
+   development flow. What remains is post-publish site copy: `/download`,
+   `/how-it-works`, `/` and `/compare` still describe the pre-store unpacked
+   flow and say the extension is not in the store; update them after publication
+   to point store users at `--store` and the store listing.
+5. **Store item ID (handled in this PR; verify after upload):** the manifest
+   `key` yields expected item ID `dpdoiohoioboehbhnnkoogibhgiikigd`; the helper
+   installer allows that ID and, with `--store-extension-id <id>`, a different
+   Chrome Web Store item ID as well. If the dashboard assigns a different item
+   ID, follow "If the store item ID differs from the manifest key" below before
+   publishing.
 6. **Post-publish copy:** `/`, `/download`, `/compare`, `how-it-works` and
    `readme.md` currently state the extension is not in the Chrome Web Store.
    Update them only after the listing is public (and add the store link/button
    where appropriate); do not publish false claims before approval.
 7. **Package changes:** if any extension file changes after this audit, bump
    `manifest.version`, rebuild the ZIP and rerun tests before uploading.
+
+## If the store item ID differs from the manifest key
+
+The native host now allows multiple origins (`config.json` stores an `origins`
+list and the native messaging manifest lists all of them), so the development
+and store IDs can coexist. After **Add new item**, read the **Item ID** on the
+**Package** tab. If it equals `dpdoiohoioboehbhnnkoogibhgiikigd`, nothing else is
+needed.
+
+If it is different, choose one of these:
+
+- **Preferred — align the IDs:** on the Package tab click **View public key**,
+  copy the single-line key, and replace `"key"` in `extension/manifest.json`
+  with it. Update `EXPECTED_ID` in `scripts/install-mac.sh` to the new ID (the
+  installer prints the actual ID if the check fails; update the ID in tests/
+  docs too), bump `manifest.version`, rebuild with
+  `bash scripts/package-extension.sh`, and upload the new ZIP (cancel any
+  pending review first if needed). Then `bash scripts/install-mac.sh --store`
+  uses the new ID automatically for both the store and local development.
+- **Quick local/reviewer test — add the store origin:** run
+  `bash scripts/install-mac.sh --store --store-extension-id <dashboard-item-id>`.
+  This keeps the manifest-key development ID and adds the store ID to both the
+  native host `allowed_origins` and `config.json`, so the store extension and an
+  unpacked development copy are both accepted. Remember that the public
+  companion package still defaults to the manifest-key ID; align the manifest
+  key (preferred) or bake the store ID into the release before telling public
+  users to run plain `--store`.
 
 ## Exact dashboard steps for the owner
 
@@ -87,10 +118,10 @@ bytes and SHA-256). It does not upload anything.
    Note the printed SHA-256.
 4. **Create the item (not for review yet).** In the Developer Dashboard click
    **Add new item**, choose `dist/chrome-web-store/stream-to-sonos-0.2.0.zip`
-   and upload. On the **Package** tab confirm the version and **check the Item ID
-   equals `dpdoiohoioboehbhnnkoogibhgiikigd`** (the package tab has "View public
-   key" if you need to compare). If it differs, stop and reconcile the manifest
-   `key` with the installer allowlist.
+   and upload. On the **Package** tab confirm the version and read the **Item
+   ID**. It is expected to be `dpdoiohoioboehbhnnkoogibhgiikigd`. If it is
+   different, follow "If the store item ID differs from the manifest key" above
+   before continuing.
 5. **Store listing tab.** Fill name, summary, detailed description, category
    (Tools), language, homepage URL, support URL and privacy policy URL from
    [`listing.md`](listing.md). Upload the 128×128 store icon if the dashboard asks
@@ -106,8 +137,9 @@ bytes and SHA-256). It does not upload anything.
    **Public** once verified. Select regions; free, no in-app purchases; no
    physical address needed. Optionally defer publication.
 8. **Test instructions tab.** Paste the reviewer instructions from `listing.md`.
-   This is important because the core feature needs the local helper and a
-   Sonos speaker.
+   They run the installer with `--store` (helper-only) and explain the
+   `--store-extension-id` fallback. This is important because the core feature
+   needs the local helper and a Sonos speaker.
 9. **Submit for review.** Click **Submit for review**, choose whether to publish
    automatically after approval or defer up to 30 days. Review can take days to
    weeks, longer for new developers or unusual native dependencies. Do not pay
@@ -118,7 +150,8 @@ bytes and SHA-256). It does not upload anything.
       `audit.md`.
     - Once public, update the site's "not in the Chrome Web Store" statements,
       add the store link/badge (see branding guidelines if using the badge), and
-      fix the installer/site flow so store users only install the helper.
+      change the download/how-it-works/README user steps to helper-only
+      `scripts/install-mac.sh --store` for store users.
     - Keep listing screenshots/text in sync with the latest version; bump
       `manifest.version` for every update and rebuild with the packaging script.
 

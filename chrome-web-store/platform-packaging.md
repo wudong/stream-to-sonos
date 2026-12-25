@@ -1,20 +1,22 @@
 # Platform packaging notes (investigation only)
 
 Answers to the owner's questions about Windows/Linux packages and shipping the
-companion as a `uv` script. Nothing in this document is implemented in this PR;
-the Chrome Web Store submission remains macOS + CWS extension.
+companion as a `uv` script. The Windows/Linux and uv ideas here are investigation
+only and not implemented; the macOS helper-only `--store` mode for the Chrome
+Web Store submission is implemented in this PR.
 
 ## What is built and shipped per OS today
 
 | OS | Extension | Companion helper | Package | Source |
 | --- | --- | --- | --- | --- |
-| macOS (Apple Silicon / Intel) | Included in the companion ZIP; loaded unpacked | `helper/host.py` run by system Python 3.8+ | `SonosTabAudio-macOS.zip` from this repo's site: plain scripts, extension, helper, README, LICENSE; unsigned and not notarized | `site/scripts/package-downloads.sh`, `scripts/install-mac.sh` |
+| macOS (Apple Silicon / Intel) | Included in the companion ZIP; loaded unpacked in development, or installed from the Chrome Web Store with helper-only `--store` mode | `helper/host.py` run by system Python 3.8+ | `SonosTabAudio-macOS.zip` from this repo's site: plain scripts, extension, helper, README, LICENSE; unsigned and not notarized | `site/scripts/package-downloads.sh`, `scripts/install-mac.sh` |
 | Windows x64 | Upstream's older extension, loaded unpacked | Upstream standalone `sonos-host.exe` built with PyInstaller (embedded Python) + bundled pinned FFmpeg 8.1.3 LGPL build with `libmp3lame`, sources and licenses | Upstream `Stream-to-Sonos-Setup.exe` (Inno Setup, per-user, HKCU native-host registry key) and `stream-to-sonos-windows-x64.zip`, v0.1.0 | `M-Tjalf-K/stream-free-to-sonos`; **not built or shipped by this repo** |
 | Linux | None from upstream or this repo | `helper/host.py` is portable Python stdlib and mostly works, but there is no installer, native-host registration, packaging or tested support | Nothing | — |
 
 What macOS ships is deliberately dependency-light: no bundled Python or FFmpeg,
 no compiled binary, user installs Python and FFmpeg via Homebrew, install script
-copies files to `~/Library/Application Support/SonosTabAudio` and writes
+copies helper files (and, in development mode, the extension) to
+`~/Library/Application Support/SonosTabAudio` and writes
 `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/de.local.sonos.json`.
 This is why the site can honestly say the package is unsigned scripts rather than
 an app that Gatekeeper would quarantine.

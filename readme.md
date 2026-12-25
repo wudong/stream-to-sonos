@@ -51,6 +51,14 @@ Unlike the Windows setup, nothing is bundled: the helper runs with your installe
 
 The script does not install or enable the extension in Chrome; step 3 is manual. Keep the installed folder in place: Chrome reads the extension from it.
 
+**Chrome Web Store installs (helper-only mode).** Once the extension is installed from the Chrome Web Store, install only the helper so Chrome keeps updating the store extension:
+
+```sh
+./scripts/install-mac.sh --store
+```
+
+This skips copying the extension and does not print the Load unpacked steps above. If the Chrome Web Store assigned an item ID that differs from the manifest-key ID (`dpdoiohoioboehbhnnkoogibhgiikigd`), pass it with `--store-extension-id <item-id>`; the helper then allows both the development and store extension origins. Without `--store` (or explicitly with `--unpacked`) the script keeps the development flow above and copies the extension. The alias `--helper-only` is equivalent to `--store`.
+
 **Network prompts.** Chrome starts the helper, so macOS may ask whether *Google Chrome* may find devices on your local network; allow it (System Settings > Privacy & Security > Local Network). If the macOS firewall is on, allow incoming connections for Python when asked — the Sonos speaker fetches the audio stream from your Mac.
 
 **Updating.** Stop streaming, pull the new version, run `./scripts/install-mac.sh` again, then click **Reload** for the extension at `chrome://extensions`. Rerunning is safe and keeps previously discovered device addresses. Run it again as well if Homebrew moves Python or FFmpeg.

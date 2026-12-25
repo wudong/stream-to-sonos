@@ -16,7 +16,7 @@ deploy first).
 | Homepage URL | `https://stream-to-sonos.graceliu.uk/` |
 | Support URL | `https://github.com/wudong/stream-to-sonos/issues` |
 | Privacy policy URL | `https://stream-to-sonos.graceliu.uk/privacy` |
-| Expected item ID | `dpdoiohoioboehbhnnkoogibhgiikigd` (derived from manifest `key`; verify on the Package tab and keep the installer native-host allowlist in sync) |
+| Expected item ID | `dpdoiohoioboehbhnnkoogibhgiikigd` (derived from manifest `key`; verify on the Package tab; if the dashboard assigns a different ID, pass it to the helper installer with `--store-extension-id <id>` or align the manifest key as described in `README.md`) |
 | Store icon | `chrome-web-store/assets/icon-128.png` (same 128×128 PNG as `extension/icons/128.png` in the ZIP) |
 | Screenshots | `chrome-web-store/assets/screenshots/01-rooms-and-groups.png`, `02-local-streaming.png`, `03-english-and-german.png` — all 1280×800 PNG |
 | Small promo tile (optional) | `chrome-web-store/assets/promo-440x280.png` — 440×280 PNG, no text |
@@ -99,7 +99,7 @@ Manifest V3 service workers cannot use the Web Audio API. A hidden offscreen doc
 **`nativeMessaging`**
 
 ```text
-Starts and communicates with the user's separately installed local helper (native host name de.local.sonos). The helper discovers Sonos rooms on the LAN, encodes audio with FFmpeg and serves the stream to the selected speaker. The native messaging manifest allows only this extension's origin. The extension does not fetch remote code.
+Starts and communicates with the user's separately installed local helper (native host name de.local.sonos). The helper discovers Sonos rooms on the LAN, encodes audio with FFmpeg and serves the stream to the selected speaker. The native messaging manifest allows only this extension's origin (the manifest-key development ID and, if different, the Chrome Web Store item ID). The extension does not fetch remote code.
 ```
 
 **`storage`**
@@ -169,8 +169,8 @@ Requirements: macOS, Google Chrome 116+, Python 3.8+, FFmpeg with libmp3lame, an
 SET UP THE HELPER (ONCE)
 1. Install Python and FFmpeg: brew install python ffmpeg
 2. Download https://stream-to-sonos.graceliu.uk/downloads/SonosTabAudio-macOS.zip and unzip it.
-3. In Terminal, from the unzipped folder run: bash scripts/install-mac.sh
-   It copies the helper to ~/Library/Application Support/SonosTabAudio and registers the native messaging host de.local.sonos for Chrome. It does not need sudo. Ignore the "Load unpacked" message at the end of the installer: the extension under review is already installed from the Chrome Web Store.
+3. In Terminal, from the unzipped folder run: bash scripts/install-mac.sh --store
+   This helper-only mode installs only the helper to ~/Library/Application Support/SonosTabAudio, copies no extension files, and registers the native messaging host de.local.sonos for Chrome with no Load unpacked step. It does not need sudo. The store item is expected to use extension ID dpdoiohoioboehbhnnkoogibhgiikigd (derived from the manifest key). If the Chrome Web Store item ID shown on the Package tab is different, run instead: bash scripts/install-mac.sh --store --store-extension-id <ITEM_ID>; the helper then allows both the development and store IDs.
 4. Allow Google Chrome local network access when macOS asks, and allow incoming connections for Python if the macOS firewall asks (the speaker connects back to the Mac to fetch the audio).
 
 TEST THE EXTENSION

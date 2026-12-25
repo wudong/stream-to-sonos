@@ -43,6 +43,16 @@ class ProtocolTests(unittest.TestCase):
         with patch.object(host, "topology", return_value=xml):
             self.assertEqual(host.group_target("192.168.1.3"), "192.168.1.2")
 
+    def test_helper_allows_manifest_key_and_store_origins(self):
+        config = {"origins": ["chrome-extension://dpdoiohoioboehbhnnkoogibhgiikigd", "chrome-extension://abcdefghijklmnopabcdefghijklmnop/"]}
+        self.assertEqual(host.extension_origin(config, ["chrome-extension://dpdoiohoioboehbhnnkoogibhgiikigd/"]), "chrome-extension://dpdoiohoioboehbhnnkoogibhgiikigd")
+        self.assertEqual(host.extension_origin(config, ["chrome-extension://abcdefghijklmnopabcdefghijklmnop"]), "chrome-extension://abcdefghijklmnopabcdefghijklmnop")
+        for arguments in ([], ["chrome-extension://cccccccccccccccccccccccccccccccc"], ["http://evil.test"]):
+            with self.assertRaises(ValueError):
+                host.extension_origin(config, arguments)
+        # Older installs with a single "origin" field keep working.
+        self.assertEqual(host.extension_origin({"origin": "chrome-extension://old"}, ["chrome-extension://old/"]), "chrome-extension://old")
+
     def test_volume_rejects_invalid_values_without_network(self):
         for value in [-1, 101, True, 3.5, "35"]:
             with self.assertRaises(ValueError):

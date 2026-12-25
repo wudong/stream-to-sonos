@@ -754,6 +754,24 @@ def read_message(stream):
     return json.loads(body)
 
 
+def extension_origin(config, args=None):
+    """Return the calling extension origin if config allows it.
+
+    Newer installers write {"origins": [...]} so the unpacked development ID and
+    a different Chrome Web Store item ID can both talk to the same helper.
+    Older configs with a single {"origin": ...} still work.
+    """
+    values = config.get("origins")
+    if not isinstance(values, list) or not values:
+        values = [config.get("origin")]
+    origins = {value.rstrip("/") for value in values if isinstance(value, str) and value}
+    arguments = sys.argv[1:] if args is None else args
+    caller = str(arguments[0]).rstrip("/") if arguments else ""
+    if caller not in origins:
+        raise ValueError("Nicht erlaubte Erweiterung")
+    return caller
+
+
 def main():
     if sys.argv[1:] == ["--self-test"]:
         print(json.dumps({"version": "0.1.0", "standalone": bool(getattr(sys, "frozen", False))}))
@@ -763,9 +781,7 @@ def main():
         msvcrt.setmode(sys.stdin.fileno(), os.O_BINARY)
         msvcrt.setmode(sys.stdout.fileno(), os.O_BINARY)
     config = json.loads((ROOT / "config.json").read_text(encoding="utf-8-sig"))
-    origin = config["origin"]
-    if len(sys.argv) < 2 or sys.argv[1].rstrip("/") != origin.rstrip("/"):
-        raise ValueError("Nicht erlaubte Erweiterung")
+    origin = extension_origin(config)
     output_lock = threading.Lock()
 
     def emit(message):

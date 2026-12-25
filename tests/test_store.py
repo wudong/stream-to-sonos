@@ -81,8 +81,12 @@ class ChromeWebStorePackageTests(unittest.TestCase):
             "Test instructions",
             "Remote code",
             "dpdoiohoioboehbhnnkoogibhgiikigd",
+            "bash scripts/install-mac.sh --store",
+            "--store-extension-id",
+            "helper-only mode",
         ):
             self.assertIn(phrase, listing, phrase)
+        self.assertNotIn('Ignore the "Load unpacked"', listing)
         for phrase in (
             "Minimum Functionality",
             "local companion",
@@ -91,8 +95,14 @@ class ChromeWebStorePackageTests(unittest.TestCase):
             "https://developer.chrome.com/docs/webstore/program-policies/policies",
             "https://developer.chrome.com/docs/webstore/images",
             "2-Step Verification",
+            "--store",
+            "--store-extension-id",
+            "origins",
         ):
             self.assertIn(phrase, audit, phrase)
+        installer = (ROOT / "scripts" / "install-mac.sh").read_text(encoding="utf-8")
+        for phrase in ("--store", "--helper-only", "--unpacked", "--store-extension-id", "allowed_origins"):
+            self.assertIn(phrase, installer, phrase)
         for step in (
             "Developer Dashboard",
             "Add new item",
@@ -101,6 +111,9 @@ class ChromeWebStorePackageTests(unittest.TestCase):
             "Distribution tab",
             "Test instructions tab",
             "Submit for review",
+            "--store",
+            "--store-extension-id",
+            "View public key",
         ):
             self.assertIn(step, readme, step)
 
