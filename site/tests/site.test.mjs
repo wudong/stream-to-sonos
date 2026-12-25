@@ -219,6 +219,20 @@ test('wrangler.jsonc describes a static-assets Worker for this site', () => {
   assert.ok(!('main' in wrangler) && !('routes' in wrangler) && !('route' in wrangler));
 });
 
+test('the privacy page is a Chrome Web Store-compliant privacy policy', () => {
+  const page = html.privacy;
+  assert.match(page, /Chrome Web Store User Data Policy/);
+  assert.match(page, /including the Limited Use requirements/);
+  assert.match(page, /Last updated: 25 December 2026/);
+  assert.match(page, /Website content/);
+  assert.match(page, /do not collect, receive, sell, rent or share/i);
+  assert.match(page, /how the software handles data/i);
+  assert.ok(attributes(page, 'a', 'href').includes('https://github.com/wudong/stream-to-sonos/issues'), 'contact link');
+  for (const permission of ['activeTab', 'tabCapture', 'scripting', 'offscreen', 'nativeMessaging', 'storage', '127.0.0.1']) {
+    assert.ok(page.includes(permission), `privacy policy explains ${permission}`);
+  }
+});
+
 test('the preview server serves clean URLs, headers, downloads and a real 404', async () => {
   const get = (path, options) => fetch(base + path, { redirect: 'manual', ...options });
   for (const path of ['/', '/how-it-works', '/compare', '/download', '/privacy']) {

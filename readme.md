@@ -105,6 +105,11 @@ python3 -m unittest discover -s tests -v
 node --test tests/test_extension.cjs
 ```
 
+Chrome Web Store release preparation (not yet submitted or listed) lives in
+[`chrome-web-store/`](chrome-web-store/README.md): policy audit, listing text and
+privacy answers, icons/screenshots, the privacy policy page and
+`scripts/package-extension.sh` to build the upload ZIP.
+
 The website has its own build and tests (Node 20 or later, no dependencies):
 
 ```sh
