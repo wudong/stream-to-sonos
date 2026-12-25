@@ -14,7 +14,7 @@ deploy first).
 | Category | **Tools** (alternative: Entertainment) |
 | Language | **English** (the extension UI also switches to German internally; there is no `_locales/` directory, so only the English store listing is supplied) |
 | Homepage URL | `https://stream-to-sonos.graceliu.uk/` |
-| Support URL | `https://github.com/wudong/stream-to-sonos/issues` |
+| Support URL | `https://stream-to-sonos.graceliu.uk/download#support` |
 | Privacy policy URL | `https://stream-to-sonos.graceliu.uk/privacy` |
 | Expected item ID | `dpdoiohoioboehbhnnkoogibhgiikigd` (derived from manifest `key`; verify on the Package tab; if the dashboard assigns a different ID, pass it to the helper installer with `--store-extension-id <id>` or align the manifest key as described in `README.md`) |
 | Store icon | `chrome-web-store/assets/icon-128.png` (same 128×128 PNG as `extension/icons/128.png` in the ZIP) |
@@ -41,7 +41,7 @@ WHAT IT DOES
 • Use the interface in English or German.
 
 SETUP (macOS)
-This extension needs a free companion helper on the same computer. Chrome extensions cannot open UDP sockets or serve an incoming audio stream, so the helper handles discovery, MP3 encoding with FFmpeg and the stream your speaker fetches. Install Python 3.8+ and FFmpeg (for example with Homebrew), then download and run the macOS helper from https://stream-to-sonos.graceliu.uk/download. The extension talks to the helper only on your own computer. Windows and Linux are not supported by this package.
+This extension needs a free companion helper on the same computer. Chrome extensions cannot open UDP sockets or serve an incoming audio stream, so the helper handles discovery, MP3 encoding with FFmpeg and the stream your speaker fetches. Full setup details are at https://stream-to-sonos.graceliu.uk/download#store (website: https://stream-to-sonos.graceliu.uk). Install Python 3.8+ and FFmpeg (for example with Homebrew), download the macOS helper, and run bash scripts/install-mac.sh --store to install only the helper. The extension talks to the helper only on your own computer. If the helper is missing or not connected, the popup links to the setup guide. Windows and Linux are not supported by this package.
 
 LIMITATIONS
 • Speakers buffer streams, so sound arrives a few seconds after the video; lip sync is not guaranteed.
@@ -170,7 +170,7 @@ SET UP THE HELPER (ONCE)
 1. Install Python and FFmpeg: brew install python ffmpeg
 2. Download https://stream-to-sonos.graceliu.uk/downloads/SonosTabAudio-macOS.zip and unzip it.
 3. In Terminal, from the unzipped folder run: bash scripts/install-mac.sh --store
-   This helper-only mode installs only the helper to ~/Library/Application Support/SonosTabAudio, copies no extension files, and registers the native messaging host de.local.sonos for Chrome with no Load unpacked step. It does not need sudo. The store item is expected to use extension ID dpdoiohoioboehbhnnkoogibhgiikigd (derived from the manifest key). If the Chrome Web Store item ID shown on the Package tab is different, run instead: bash scripts/install-mac.sh --store --store-extension-id <ITEM_ID>; the helper then allows both the development and store IDs.
+   This helper-only mode installs only the helper to ~/Library/Application Support/SonosTabAudio, copies no extension files, and registers the native messaging host de.local.sonos for Chrome with no Load unpacked step. It does not need sudo. The store item is expected to use extension ID dpdoiohoioboehbhnnkoogibhgiikigd (derived from the manifest key). If the Chrome Web Store item ID shown on the Package tab is different, run instead: bash scripts/install-mac.sh --store --store-extension-id <ITEM_ID>; the helper then allows both the development and store IDs. Full setup details: https://stream-to-sonos.graceliu.uk/download#store
 4. Allow Google Chrome local network access when macOS asks, and allow incoming connections for Python if the macOS firewall asks (the speaker connects back to the Mac to fetch the audio).
 
 TEST THE EXTENSION

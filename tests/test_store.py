@@ -84,6 +84,8 @@ class ChromeWebStorePackageTests(unittest.TestCase):
             "bash scripts/install-mac.sh --store",
             "--store-extension-id",
             "helper-only mode",
+            "https://stream-to-sonos.graceliu.uk/download#store",
+            "https://stream-to-sonos.graceliu.uk/download#support",
         ):
             self.assertIn(phrase, listing, phrase)
         self.assertNotIn('Ignore the "Load unpacked"', listing)
@@ -98,6 +100,8 @@ class ChromeWebStorePackageTests(unittest.TestCase):
             "--store",
             "--store-extension-id",
             "origins",
+            "homepage_url",
+            "/download#store",
         ):
             self.assertIn(phrase, audit, phrase)
         installer = (ROOT / "scripts" / "install-mac.sh").read_text(encoding="utf-8")
@@ -114,6 +118,8 @@ class ChromeWebStorePackageTests(unittest.TestCase):
             "--store",
             "--store-extension-id",
             "View public key",
+            "https://stream-to-sonos.graceliu.uk/download#support",
+            "https://stream-to-sonos.graceliu.uk/",
         ):
             self.assertIn(step, readme, step)
 

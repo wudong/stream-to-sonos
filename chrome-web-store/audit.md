@@ -27,6 +27,8 @@ submitting.
 | `name` | `Stream to Sonos` (15 chars) | Clear, descriptive, no Google mark. Pass. |
 | `version` | `0.2.0` | Valid. Bump before every new upload; each upload must be larger. |
 | `description` | `Stream tab audio locally to Sonos. No account or cloud. English and German interface.` (85 chars) | Under the 132-character limit, accurate. Pass. |
+| `homepage_url` | `https://stream-to-sonos.graceliu.uk/` | Points to the project website with full setup details; matches the store listing Homepage URL. Pass. |
+| `homepage_url` | `https://stream-to-sonos.graceliu.uk/` | Points to the project website with full setup details; matches the store listing Homepage URL. Pass. |
 | `minimum_chrome_version` | `116` | Fine; uses MV3, offscreen documents, AudioWorklet, Native Messaging. |
 | `icons` | 16, 32, 48, 128 PNG | Present and correct dimensions. The 128 icon fills the canvas as a rounded square; the image guide recommends 96x96 artwork inside 16px transparent padding. This is a design guideline, not a rejection rule; non-blocking. |
 | `permissions` | `activeTab`, `scripting`, `tabCapture`, `offscreen`, `nativeMessaging`, `storage` | All are used and are the narrowest practical set. No `tabs`, `downloads`, `cookies`, `management`, `debugger`, `webRequest` or optional permissions. Pass. |
@@ -129,9 +131,13 @@ What users must install today (macOS only):
    `allowed_origins` and `config.json` when it differs from the manifest-key ID;
    the helper accepts either origin and validates uploads against the calling
    origin. Chrome 116+.
-4. The remaining store-flow task is documentation/site copy: after publication,
-   update the download/how-it-works/README user steps to use `--store` and point
-   at the store listing; do not change those "not in store" claims before launch.
+4. The site documents both install paths: `/download#store` and
+   `/how-it-works#setup` explain helper-only `--store` setup with no unpacked
+   extension copy for store users, while the development flow remains on
+   `/download#macos`. The popup footer links to `/download#store` and shows a
+   contextual setup link when the helper is missing or disconnected. After
+   publication, add the live Chrome Web Store listing URL/badge/button to the
+   site; do not add a store detail URL until the listing is public.
 
 Policy effects:
 
@@ -168,10 +174,15 @@ Policy effects:
   unmodified.
 - **2-Step Verification:** required on the developer account before publishing or
   updating; owner action.
-- **Post-publish site copy:** several site pages/README still say the extension is
-  "not in the Chrome Web Store". Those statements are true until publication and
-  must be updated immediately after the listing goes public; do not change them in
-  this pre-submission PR.
+- **Website and extension links:** `extension/manifest.json` has
+  `homepage_url: https://stream-to-sonos.graceliu.uk/`. The popup footer always
+  links to `https://stream-to-sonos.graceliu.uk/download#store`, and shows a
+  prominent setup-guide link when the helper is missing, disconnected, exited or
+  timed out. The site `/download#store` section covers helper-only store setup
+  (no **Load unpacked**) and `/download#support` is the store Support URL;
+  `/how-it-works#setup`, the homepage FAQ and the comparison page are neutral
+  about store availability. After publication, add the live store listing URL/
+  badge/button; no "not in store" claims remain on the site.
 
 ## Blockers and owner actions
 
@@ -185,9 +196,10 @@ Policy effects:
    a reviewer by default. Strongly consider adding a short demo video link or a
    documented test setup; otherwise acceptance is at reviewer discretion.
 4. **Store install flow:** fixed in this PR — helper-only `--store` mode skips
-   the extension copy and prints no **Load unpacked** step, while default/
-   `--unpacked` keeps development. Remaining post-publish task: update site
-   pages/README user steps to use `--store` once the listing is public.
+   the extension copy and prints no **Load unpacked** step, default/`--unpacked`
+   keeps development, and `/download#store` plus `/how-it-works#setup` now
+   document the store path. Remaining post-publish task: add the live store
+   listing link/button/badge to the site.
 5. **Verify the CWS item ID** matches `dpdoiohoioboehbhnnkoogibhgiikigd` after
    upload. If it differs, either pass `--store-extension-id <dashboard-id>` for
    local/reviewer testing (both origins are allowed) or align the manifest `key`

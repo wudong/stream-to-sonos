@@ -53,23 +53,26 @@ bytes and SHA-256). It does not upload anything.
    manually; without a Sonos speaker they cannot verify playback. This is the
    main review risk (see `audit.md`). The listing and test instructions disclose
    it; consider adding a demo video link before submitting.
-4. **Installer store mode (fixed in this PR):** `scripts/install-mac.sh --store`
-   (alias `--helper-only`) installs only the helper, copies no extension files
-   and prints no **Load unpacked** steps. Default/`--unpacked` remains the
-   development flow. What remains is post-publish site copy: `/download`,
-   `/how-it-works`, `/` and `/compare` still describe the pre-store unpacked
-   flow and say the extension is not in the store; update them after publication
-   to point store users at `--store` and the store listing.
+4. **Installer store mode and website setup (fixed in this PR):**
+   `scripts/install-mac.sh --store` (alias `--helper-only`) installs only the
+   helper, copies no extension files and prints no **Load unpacked** steps;
+   default/`--unpacked` remains the development flow. The site now documents
+   helper-only store setup on `/download#store`, `/how-it-works#setup` and the
+   homepage FAQ, with a visible popup link to `/download#store` and a contextual
+   setup link when the helper is missing or disconnected. What remains after
+   publication is adding the live Chrome Web Store listing URL/badge and CTA on
+   the site; do not add a store detail URL until the listing is public.
 5. **Store item ID (handled in this PR; verify after upload):** the manifest
    `key` yields expected item ID `dpdoiohoioboehbhnnkoogibhgiikigd`; the helper
    installer allows that ID and, with `--store-extension-id <id>`, a different
    Chrome Web Store item ID as well. If the dashboard assigns a different item
    ID, follow "If the store item ID differs from the manifest key" below before
    publishing.
-6. **Post-publish copy:** `/`, `/download`, `/compare`, `how-it-works` and
-   `readme.md` currently state the extension is not in the Chrome Web Store.
-   Update them only after the listing is public (and add the store link/button
-   where appropriate); do not publish false claims before approval.
+6. **Post-publish links:** the site no longer claims the extension is absent
+   from the store and already explains both store helper-only and development
+   unpacked installs. Once the listing is public, add the store URL/button/badge
+   (follow Google's branding rules) where the site points users to it and verify
+   the links resolve.
 7. **Package changes:** if any extension file changes after this audit, bump
    `manifest.version`, rebuild the ZIP and rerun tests before uploading.
 
@@ -123,11 +126,15 @@ If it is different, choose one of these:
    different, follow "If the store item ID differs from the manifest key" above
    before continuing.
 5. **Store listing tab.** Fill name, summary, detailed description, category
-   (Tools), language, homepage URL, support URL and privacy policy URL from
-   [`listing.md`](listing.md). Upload the 128×128 store icon if the dashboard asks
-   for one, the three screenshots and the optional small promo tile. Do not add
-   YouTube/marquee unless you have them. Confirm the content rating is not
-   mature and there are no paid features.
+   (Tools), language, **Homepage URL `https://stream-to-sonos.graceliu.uk/`**,
+   **Support URL `https://stream-to-sonos.graceliu.uk/download#support`** and
+   **Privacy policy URL `https://stream-to-sonos.graceliu.uk/privacy`** from
+   [`listing.md`](listing.md). The detailed description also includes
+   `https://stream-to-sonos.graceliu.uk/download#store` for full setup details.
+   Upload the 128×128 store icon if the dashboard asks for one, the three
+   screenshots and the optional small promo tile. Do not add YouTube/marquee
+   unless you have them. Confirm the content rating is not mature and there are
+   no paid features.
 6. **Privacy practices tab.** Paste the single purpose description, each
    permission justification (including the `http://127.0.0.1/*` host permission),
    the data-use answers and the Limited Use certifications from `listing.md`.
@@ -148,10 +155,10 @@ If it is different, choose one of these:
     - Check the publisher email for approval or rejection; if rejected, use the
       email's policy citation and appeal/revise with the relevant section of
       `audit.md`.
-    - Once public, update the site's "not in the Chrome Web Store" statements,
-      add the store link/badge (see branding guidelines if using the badge), and
-      change the download/how-it-works/README user steps to helper-only
-      `scripts/install-mac.sh --store` for store users.
+    - Once public, add the store link/button/badge (see branding guidelines if
+      using the badge) to the site and verify the download/how-it-works help
+      links resolve; the site already documents helper-only
+      `scripts/install-mac.sh --store` setup for store users.
     - Keep listing screenshots/text in sync with the latest version; bump
       `manifest.version` for every update and rebuild with the packaging script.
 

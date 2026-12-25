@@ -117,7 +117,7 @@ description: The full path from a Chrome tab to a Sonos speaker: tab capture, th
     <h2>Privacy and security boundary</h2>
     <ul>
       <li><strong>What the helper can reach.</strong> It talks to Chrome over Native Messaging, to the extension on <code>127.0.0.1</code>, and to private IPv4 addresses on your network for discovery and Sonos control. It makes no connection to the internet.</li>
-      <li><strong>Who can start it.</strong> The Native Messaging manifest allows one extension ID. Chrome will not start the helper for any other extension or for a web page.</li>
+      <li><strong>Who can start it.</strong> The Native Messaging manifest allows only the listed extension origins: the manifest-key development ID and, if different, the Chrome Web Store item ID. Chrome will not start the helper for any other extension or for a web page.</li>
       <li><strong>Who can send it audio.</strong> Uploads must come from <code>127.0.0.1</code>, carry the extension's origin and present the session token issued for that stream.</li>
       <li><strong>Who can hear the stream.</strong> The stream address is random for each session and the helper serves it only to the selected Sonos coordinator. It is plain HTTP on your LAN, as Sonos expects for this kind of source, so treat it as you would any audio on a network you share.</li>
       <li><strong>What it runs as.</strong> The installer needs no administrator rights. Everything lives in your user account and the uninstaller removes it.</li>
@@ -143,15 +143,24 @@ description: The full path from a Chrome tab to a Sonos speaker: tab capture, th
 <section class="band" id="setup">
   <div class="wrap narrow prose">
     <h2>Setup, step by step (macOS)</h2>
+    <h3>If you installed the extension from the Chrome Web Store</h3>
+    <p>Chrome installs and updates the extension for you. You only need the local helper; do not load the extension unpacked.</p>
     <ol class="numbered">
       <li>Install the prerequisites in Terminal: <code>brew install python ffmpeg</code>.</li>
       <li><a href="/download#macos">Download the companion package</a> and unzip it.</li>
-      <li>Run the installer: double-click <strong>Install SonosTabAudio.command</strong>, or run <code>bash scripts/install-mac.sh</code> from the unzipped folder. It copies the helper and the extension to your Library folder and registers the helper for Chrome.</li>
-      <li>Open <code>chrome://extensions</code>, switch on <strong>Developer mode</strong>, click <strong>Load unpacked</strong> and select the installed extension folder the installer printed.</li>
+      <li>Run the helper-only installer from the unzipped folder: <code>bash scripts/install-mac.sh --store</code> (or double-click <strong>Install SonosTabAudio.command</strong> and choose the store flow). This installs only the helper, registers the native messaging host for Chrome, and does not copy or load the extension unpacked. If the Chrome Web Store assigned an item ID that differs from the manifest-key ID, add <code>--store-extension-id &lt;item-id&gt;</code>.</li>
       <li>Play something in a tab, open the Stream to Sonos popup, choose a room or group and click <strong>Play on Sonos</strong>.</li>
       <li>If macOS asks whether Google Chrome may find devices on your local network, allow it. If the macOS firewall asks about incoming connections for Python, allow that too: the speaker has to reach your Mac.</li>
     </ol>
-    <p>The <a href="/download">download page</a> has the same steps with exact paths, the checksum and notes for Windows and Linux.</p>
+
+    <h3>Development install (unpacked)</h3>
+    <p>If you are developing or testing the extension, the companion package also includes it for a <strong>Load unpacked</strong> install:</p>
+    <ol class="numbered">
+      <li>Run <code>bash scripts/install-mac.sh</code> with no flag (or <code>--unpacked</code>). It copies the helper and the extension to your Library folder and registers the helper for Chrome.</li>
+      <li>Open <code>chrome://extensions</code>, switch on <strong>Developer mode</strong>, click <strong>Load unpacked</strong> and select the installed extension folder the installer printed.</li>
+      <li>Play something in a tab, open the popup, choose a room or group and click <strong>Play on Sonos</strong>.</li>
+    </ol>
+    <p>The <a href="/download#store">download page</a> has both paths with exact paths, the checksum, setup help and notes for Windows and Linux.</p>
   </div>
 </section>
 
